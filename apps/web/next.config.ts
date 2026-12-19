@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 import "./src/env";
 
 const config: NextConfig = {
+  devIndicators: false,
   output: "standalone",
   /** Workspace package consumed as TypeScript source (`exports` → src/). */
   transpilePackages: ["@acme/web-api"],
