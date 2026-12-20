@@ -9,6 +9,7 @@ export const palette = [
   ["Ночной синий", "#1F304D"],
   ["Золотой шёлк", "#D4AF37"],
   ["Серебро", "#C0C5CE"],
+  ["Карамель", "#AE6841"],
 ];
 export const fonts = [
   "Montserrat",
@@ -174,6 +175,44 @@ export function initial(cat: number) {
   };
 }
 export type Design = ReturnType<typeof initial>;
+// Catalog and designer use separate, persisted color indices.
+export const catalogShades: Partial<Record<number, number>> = {
+  0: 2, // Шалфей
+  1: 0, // Молочный
+  2: 5, // Терракота
+  3: 10, // Карамель
+  7: 3, // Графит
+};
+
+export const catalogPresets = {
+  0: {
+    cat: 0,
+    shape: 1,
+    text: "Handmade",
+    icon: 0,
+    font: 4,
+    colors: [3, 0, 1],
+  },
+  2: { cat: 1, shape: 0, text: "Мята", icon: 4, font: 2, colors: [0, 2, 7] },
+};
+
+export function catalogDesign(id: number, color: number): Design | undefined {
+  if (id !== 0 && id !== 2) return;
+  const { cat, shape, text, icon, font, colors } = catalogPresets[id];
+  const bg = catalogShades[color];
+  if (bg === undefined || !colors.includes(color)) return;
+  return {
+    ...initial(cat),
+    shape,
+    text,
+    icon,
+    font,
+    bg,
+    fg: bg === 0 ? 3 : 0,
+    frame: false,
+  };
+}
+
 export type Item = Design & { png: string };
 export function dimension(d: Design, i = d.size) {
   const [w, h, r] = products[d.cat]!.mm[i]!;

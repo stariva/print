@@ -1,12 +1,16 @@
 "use client";
 import {
   ArrowRight,
+  Check,
+  CircleCheck,
+  Undo2,
   ChevronLeft,
   ChevronRight,
   Heart,
   Layers,
   Leaf,
   Menu,
+  Plus,
   Search,
   ShoppingBag,
   Sparkles,
@@ -19,12 +23,16 @@ import Script from "next/script";
 import {
   createElement,
   type FormEvent,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
 } from "react";
-import { Quantity, Swatches } from "./designer";
+import { ProductPhoto, variants } from "./product-photo";
+import { Product, matchesProduct } from "./product-card";
+import { Quantity } from "./designer";
 import {
+  catalogDesign,
   cats,
   cost,
   details,
@@ -52,12 +60,11 @@ const gallery = [
   "Таблички на грядке",
   "Пряные травы на окне",
 ];
-const photos = ["/hero.webp", "/2.webp", "/1.webp", "/0.webp"];
-const variants = [
-  [3, 0, 1],
-  [1, 8, 9],
-  [0, 2, 7],
-  [2, 1, 0],
+const slides = [
+  { src: "/hero.webp", alt: "Фактурные бирки и снежинка", ids: [0, 1] },
+  { src: "/2.webp", alt: "Табличка для мяты", ids: [2] },
+  { src: "/1.webp", alt: "Украшение на ёлку", ids: [1] },
+  { src: "/0.webp", alt: "Бирка на сумке", ids: [0] },
 ];
 const benefits = [
   [
@@ -87,17 +94,34 @@ type Receipt = {
 
 function Form({
   items,
+  children,
   done,
 }: {
   items?: Item[];
+  children?: ReactNode;
   done: (receipt: Receipt, submitted?: Item[]) => void;
 }) {
   const [busy, set] = useState(false),
     [error, fail] = useState("");
+  const [delivery, choose] = useState("СДЭК");
   const attempt = useRef<{ id: string; body: FormData; items?: Item[] }>(null);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy || (items && !items.length)) return;
     const form = e.currentTarget;
+    for (const key of ["name", "contact"]) {
+      const input = form.elements.namedItem(key) as HTMLInputElement;
+      if (input.value.trim().length < (key === "name" ? 1 : 4)) {
+        input.setCustomValidity(
+          key === "name"
+            ? "Укажите имя"
+            : "Укажите телефон или аккаунт для связи",
+        );
+        input.reportValidity();
+        return;
+      }
+    }
+    if (attempt.current?.items !== items) attempt.current = null;
     if (!attempt.current) {
       const body = new FormData(form);
       if (items) body.set("items", JSON.stringify(items));
@@ -120,7 +144,7 @@ function Form({
           attempt.current = null;
           fail(
             r.status === 400
-              ? "Проверьте поля и размер файла."
+              ? "Проверьте введённые данные и параметры заказа."
               : "Не удалось сохранить заказ. Попробуйте позже.",
           );
           return;
@@ -130,6 +154,7 @@ function Form({
       const receipt: Receipt = await r.json();
       attempt.current = null;
       form.reset();
+      choose("СДЭК");
       done(receipt, submitted.items);
     } catch {
       fail("Не удалось получить ответ. Повторите отправку той же заявки.");
@@ -137,8 +162,104 @@ function Form({
       set(false);
     }
   }
+  function edit(e: FormEvent<HTMLFormElement>) {
+    if (e.target instanceof HTMLInputElement) e.target.setCustomValidity("");
+    attempt.current = null;
+    fail("");
+  }
+  if (items) {
+    const pickup = delivery === "Самовывоз";
+    const count = items.reduce((sum, i) => sum + i.qty, 0);
+    return (
+      <form className="checkout" onSubmit={submit} onInput={edit}>
+        <div className="checkout-scroll">
+          <fieldset disabled={busy} className="basket-lines">
+            {children}
+          </fieldset>
+          <fieldset disabled={busy} className="checkout-fields">
+            <h3>Оформление заказа</h3>
+            <label>
+              Ваше имя
+              <input
+                autoComplete="name"
+                name="name"
+                required
+                maxLength={100}
+                placeholder="Как к вам обращаться?"
+              />
+            </label>
+            <label>
+              Телефон, Telegram или WhatsApp
+              <input
+                name="contact"
+                autoComplete="tel"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                minLength={4}
+                maxLength={120}
+                placeholder="+7 или @username"
+              />
+            </label>
+            <fieldset className="shipping">
+              <legend>Способ получения</legend>
+              {["СДЭК", "Почта России", "Ozon", "Wildberries", "Самовывоз"].map(
+                (v) => (
+                  <label key={v}>
+                    <input
+                      type="radio"
+                      name="delivery"
+                      value={v}
+                      checked={delivery === v}
+                      onChange={() => choose(v)}
+                    />
+                    {delivery === v && <Check />}
+                    {v}
+                  </label>
+                ),
+              )}
+            </fieldset>
+            <label>
+              {pickup ? "Комментарий" : "Город, адрес или пункт выдачи"}{" "}
+              <small>по желанию</small>
+              <textarea
+                name="note"
+                rows={2}
+                maxLength={2000}
+                placeholder={
+                  pickup ? "Пожелания к заказу" : "Можно уточнить позже"
+                }
+              />
+            </label>
+            <small>Используем ваши данные для связи по заказу.</small>
+          </fieldset>
+        </div>
+        <div className="checkout-total">
+          <div className="between">
+            <span>Итого · {count} шт.</span>
+            <strong aria-live="polite">{money(total(items))}</strong>
+          </div>
+          <small>
+            {pickup
+              ? "Место и время самовывоза согласуем с вами."
+              : "Срок и стоимость доставки согласуем до оплаты."}
+          </small>
+          {error && <p role="alert">{error}</p>}
+          <button type="submit" className="primary" disabled={busy}>
+            {busy
+              ? "Отправляем…"
+              : error
+                ? "Повторить отправку"
+                : "Оформить заказ"}{" "}
+            <ArrowRight />
+          </button>
+        </div>
+      </form>
+    );
+  }
+
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onInput={edit}>
       <input
         required
         name="name"
@@ -154,44 +275,26 @@ function Form({
         placeholder="Телефон или Telegram / WhatsApp"
         aria-label="Контакт"
       />
-      {items && (
-        <select required name="delivery" aria-label="Способ доставки">
-          {["СДЭК", "Почта России", "Ozon", "Wildberries", "Самовывоз"].map(
-            (v) => (
-              <option key={v}>{v}</option>
-            ),
-          )}
-        </select>
-      )}
       <textarea
         name="note"
-        required={!items}
-        minLength={items ? 0 : 2}
+        required
+        minLength={2}
         maxLength={2000}
-        placeholder={
-          items
-            ? "Город, адрес и комментарий к заказу"
-            : "Расскажите о своей идее"
-        }
-        aria-label={items ? "Доставка" : "Описание идеи"}
+        placeholder="Расскажите о своей идее"
+        aria-label="Описание идеи"
       />
-      {!items && (
-        <label>
-          Фото или эскиз до 10 МБ
-          <input
-            type="file"
-            name="file"
-            accept=".jpg,.jpeg,.png,.webp,.pdf,.stl"
-          />
-        </label>
-      )}
-      <small>
-        Контактные данные используем для связи по заявке.{" "}
-        {items && "Стоимость доставки уточним при подтверждении."}
-      </small>
+      <label>
+        Фото или эскиз до 10 МБ
+        <input
+          type="file"
+          name="file"
+          accept=".jpg,.jpeg,.png,.webp,.pdf,.stl"
+        />
+      </label>
+      <small>Контактные данные используем для связи по заявке.</small>
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy} className="primary">
-        {busy ? "Отправляем…" : items ? "Оформить заказ" : "Отправить заявку"}
+      <button type="submit" disabled={busy} className="primary">
+        {busy ? "Отправляем…" : "Отправить заявку"}
         <ArrowRight />
       </button>
     </form>
@@ -203,6 +306,7 @@ export default function Home() {
     [fav, like] = useState<number[]>([]),
     [cat, filter] = useState(0),
     [modal, open] = useState(""),
+    [view, setView] = useState({ id: 0, back: "" }),
     [query, search] = useState(""),
     [selected, color] = useState(variants.map((v) => v[0]!)),
     [ready, start] = useState(false),
@@ -210,6 +314,23 @@ export default function Home() {
     [order, setReceipt] = useState<Receipt>(),
     [retrying, setRetrying] = useState(false),
     [photo, zoom] = useState(0);
+  const [removed, remember] = useState<{ line: Item; index: number }>();
+  function undoRemoval() {
+    if (!removed) return;
+    const next = cart.slice();
+    next.splice(removed.index, 0, removed.line);
+    save(next);
+    remember(undefined);
+  }
+  const undo = removed && (
+    <div className="undo between" role="status">
+      Товар удалён
+      <button type="button" onClick={undoRemoval}>
+        <Undo2 />
+        Вернуть
+      </button>
+    </div>
+  );
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     try {
@@ -232,9 +353,13 @@ export default function Home() {
     if (modal) {
       dialog.current?.showModal();
       dialog.current?.scrollTo(0, 0);
+      dialog.current
+        ?.querySelector<HTMLInputElement>(".catalog-search")
+        ?.focus();
     } else dialog.current?.close();
   }, [modal]);
   function add(i: Item) {
+    remember(undefined);
     const n = cart.findIndex(
       (x) =>
         x.id === i.id &&
@@ -251,79 +376,90 @@ export default function Home() {
     );
     open("Корзина");
   }
+  function browseCategory(category: number) {
+    filter(category);
+    document.getElementById("catalog")?.scrollIntoView();
+  }
   function navigate(n: number) {
     open("");
     if (n === 5) {
       open("Доставка");
       return;
     }
-    if (n) filter([0, 0, 3, 2, 1][n]!);
-    document.getElementById(n ? "catalog" : "design")?.scrollIntoView();
+    if (n) return browseCategory([0, 0, 3, 2, 1][n]!);
+    document.getElementById("design")?.scrollIntoView();
   }
   const nav = links.map((l, n) => (
-    <button key={l} onClick={() => navigate(n)}>
+    <button type="button" key={l} onClick={() => navigate(n)}>
       {l}
     </button>
   ));
-  function cards(ids: number[]) {
-    return ids.length ? (
-      <div className="cards">
-        {ids.map((id) => {
-          const i = { id, color: selected[id]!, qty: 1 };
-          return (
-            <article key={id}>
-              <div className="picture">
-                <img src={"/" + id + ".webp"} alt={products[id]} />
-                <span>
-                  {["Хит", "Новинка", "Можно изменить текст", "Хит"][id]}
-                </span>
-                <button
-                  aria-label="В избранное"
-                  aria-pressed={fav.includes(id)}
-                  onClick={() =>
-                    like(
-                      fav.includes(id)
-                        ? fav.filter((x) => x !== id)
-                        : [...fav, id],
-                    )
-                  }
-                >
-                  <Heart fill={fav.includes(id) ? "#c89b6e" : "none"} />
-                </button>
-              </div>
-              <h3>{products[id]}</h3>
-              <Swatches
-                value={i.color}
-                list={variants[id]}
-                set={(v) => color(selected.map((c, j) => (id === j ? v : c)))}
-              />
-              <div className="between">
-                <strong>{cost(i)} ₽</strong>
-                <button className="primary" onClick={() => add(i)}>
-                  В корзину
-                </button>
-              </div>
-              {(id === 2 || id === 0) && (
-                <button
-                  className="customize"
-                  onClick={() => {
-                    navigate(0);
-                    window.dispatchEvent(
-                      new CustomEvent("customize", { detail: id }),
-                    );
-                  }}
-                >
-                  Изменить текст
-                </button>
-              )}
-            </article>
-          );
-        })}
+  function viewProduct(id: number) {
+    setView({ id, back: modal });
+    open("Об изделии");
+  }
+  function product(id: number, expanded: boolean) {
+    return (
+      <Product
+        key={`${id}-${expanded}`}
+        id={id}
+        expanded={expanded}
+        selected={selected[id]!}
+        favorite={fav.includes(id)}
+        onFavorite={() =>
+          like(fav.includes(id) ? fav.filter((x) => x !== id) : [...fav, id])
+        }
+        onColor={(v) =>
+          color((current) => current.map((c, j) => (id === j ? v : c)))
+        }
+        onAdd={add}
+        onView={() => viewProduct(id)}
+        onCustomize={async () => {
+          const design = catalogDesign(id, selected[id]!);
+          if (!design) return;
+          navigate(0);
+          await customElements.whenDefined("print-designer");
+          document
+            .querySelector<
+              HTMLElement & { customize: (value: typeof design) => void }
+            >("print-designer")
+            ?.customize(design);
+        }}
+      />
+    );
+  }
+  function cards(ids: number[], catalog = false) {
+    if (!ids.length)
+      return (
+        <div className="no-results">
+          <p>
+            {modal === "Поиск"
+              ? "По вашему запросу ничего не найдено"
+              : "В избранном пока пусто"}
+          </p>
+          {modal === "Поиск" ? (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => search("")}
+            >
+              Сбросить поиск
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => navigate(1)}
+            >
+              Перейти в каталог
+            </button>
+          )}
+        </div>
+      );
+    return (
+      <div className="cards products">
+        {ids.map((id) => product(id, catalog && ids.length === 1))}
       </div>
-    ) : (
-      <p>
-        {modal === "Поиск" ? "Ничего не найдено" : "В избранном пока пусто"}
-      </p>
     );
   }
   function done(receipt: Receipt, submitted?: Item[]) {
@@ -331,6 +467,7 @@ export default function Home() {
       const sent = new Set(submitted);
       save((current) => current.filter((line) => !sent.has(line)));
     }
+    remember(undefined);
     setReceipt(receipt);
     open("Заявка принята");
   }
@@ -361,6 +498,7 @@ export default function Home() {
       <header id="top">
         <div className="wrap between">
           <button
+            type="button"
             className="mobile"
             aria-label="Меню"
             onClick={() => open("Меню")}
@@ -374,6 +512,7 @@ export default function Home() {
               const label = ["Поиск", "Избранное", "Корзина"][n]!;
               return (
                 <button
+                  type="button"
                   key={label}
                   aria-label={label}
                   onClick={() => open(label)}
@@ -391,69 +530,112 @@ export default function Home() {
         </div>
       </header>
       <main>
-        <div className="hero wrap">
-          <div className="intro">
+        <div className="hero">
+          <div className="intro wrap">
             <div className="eyebrow">
-              <span />
+              <Sparkles />
               Мастерская 3D-печати
             </div>
             <h1>
               3D-декор и бирки
-              <br /> с характером: готовые
-              <br /> решения и{" "}
-              <em>
-                ваш
-                <br /> уникальный дизайн
-              </em>
+              <br />
+              <em>с характером</em>
             </h1>
             <p>
-              Создаём эстетичные 3D-бирки, новогодние украшения, таблички для
-              сада и полезные мелочи. Выберите готовое или соберите своё изделие
-              в конструкторе за 1 минуту.
+              Бирки для ваших работ, украшения для дома и таблички для сада.
+              Выберите готовое изделие или создайте своё в 3D-конфигураторе.
             </p>
             <div className="actions">
-              <button className="primary" onClick={() => navigate(0)}>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => navigate(0)}
+              >
                 <WandSparkles />
-                Создать в конфигураторе
+                Создать свой дизайн
               </button>
-              <button className="secondary" onClick={() => navigate(1)}>
-                Смотреть каталог <ArrowRight />
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => navigate(1)}
+              >
+                В каталог <ArrowRight />
               </button>
             </div>
-          </div>
-          <div className="slider">
-            <img
-              key={slide}
-              src={photos[slide]}
-              alt={
-                [
-                  "Фактурные бирки и снежинка",
-                  "Табличка для мяты",
-                  "Украшение на ёлку",
-                  "Бирка на сумке",
-                ][slide]
-              }
-            />
             <div className="dots">
-              {photos.map((s, n) => (
+              {slides.map(({ src }, n) => (
                 <button
-                  key={s}
-                  aria-label={"Слайд " + (n + 1)}
+                  type="button"
+                  key={src}
+                  aria-label={`Слайд ${n + 1}`}
                   aria-pressed={slide === n}
                   onClick={() => show(n)}
                 />
               ))}
             </div>
+          </div>
+          <div className="slider">
+            <img
+              key={slide}
+              src={slides[slide]!.src}
+              alt={slides[slide]!.alt}
+            />
+            {slides[slide]!.ids.map((id) => (
+              <button
+                type="button"
+                key={id}
+                className={`pin pin-${id}`}
+                aria-label={products[id]}
+                onClick={() => viewProduct(id)}
+              >
+                <Plus />
+                <span>
+                  {products[id]} · {cost({ id, color: selected[id]!, qty: 1 })}{" "}
+                  ₽
+                </span>
+              </button>
+            ))}
             <div className="arrows">
-              <button aria-label="Назад" onClick={() => show((slide + 3) % 4)}>
+              <button
+                type="button"
+                aria-label="Назад"
+                onClick={() =>
+                  show((slide + slides.length - 1) % slides.length)
+                }
+              >
                 <ChevronLeft />
               </button>
-              <button aria-label="Вперёд" onClick={() => show((slide + 1) % 4)}>
+              <button
+                type="button"
+                aria-label="Вперёд"
+                onClick={() => show((slide + 1) % slides.length)}
+              >
                 <ChevronRight />
               </button>
             </div>
           </div>
         </div>
+        <section className="wrap" id="catalog">
+          <div className="catalog-head">
+            <h2>Готовые изделия</h2>
+            <div className="row filters">
+              {cats.map((c, n) => (
+                <button
+                  type="button"
+                  key={c}
+                  aria-pressed={cat === n}
+                  onClick={() => filter(n)}
+                >
+                  {["Все", "3D-бирки", "Новый год", "Сад", "Дом"][n]}
+                </button>
+              ))}
+            </div>
+          </div>
+          {cards(
+            ids.filter((n) => !cat || cat === n + 1),
+            true,
+          )}
+        </section>
         <section id="design">
           <div className="wrap">
             <h2>
@@ -478,21 +660,7 @@ export default function Home() {
             })}
           </div>
         </section>
-        <section className="wrap" id="catalog">
-          <h2>Каталог готовых изделий</h2>
-          <div className="row filters">
-            {cats.map((c, n) => (
-              <button
-                key={c}
-                aria-pressed={cat === n}
-                onClick={() => filter(n)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-          {cards(ids.filter((n) => !cat || cat === n + 1))}
-        </section>
+
         <section className="white">
           <div className="wrap">
             <h2>Почему StarivaPrint</h2>
@@ -512,6 +680,7 @@ export default function Home() {
           <div className="gallery">
             {[0, 2, 1, 3].map((id) => (
               <button
+                type="button"
                 key={id}
                 onClick={() => {
                   zoom(id);
@@ -552,97 +721,161 @@ export default function Home() {
         </div>
         <div>
           {["Реквизиты", "Политика конфиденциальности"].map((l) => (
-            <button key={l} onClick={() => open(l)}>
+            <button type="button" key={l} onClick={() => open(l)}>
               {l}
             </button>
           ))}
         </div>
       </footer>
       <dialog
+        className={
+          modal === "Корзина" && cart.length
+            ? "basket"
+            : modal === "Об изделии"
+              ? "product-dialog"
+              : modal === "Поиск" || modal === "Избранное"
+                ? "listing-dialog"
+                : ""
+        }
+        aria-labelledby="modal-heading"
         ref={dialog}
         onCancel={() => open("")}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") open("");
+        }}
         onClick={(e) => {
           if (e.target === dialog.current) open("");
         }}
       >
         <div className="inside">
           <div className="between">
-            <h2>{modal}</h2>
-            <button aria-label="Закрыть" onClick={() => open("")}>
+            <h2 id="modal-heading">
+              {modal === "Об изделии" && view.back ? (
+                <button
+                  type="button"
+                  className="back-results"
+                  onClick={() => open(view.back)}
+                >
+                  <ChevronLeft />
+                  {view.back}
+                </button>
+              ) : (
+                modal
+              )}
+            </h2>
+            <button type="button" aria-label="Закрыть" onClick={() => open("")}>
               <X />
             </button>
           </div>
+          {modal === "Об изделии" && product(view.id, true)}
           {modal === "Меню" && <div className="menu">{nav}</div>}
           {modal === "Поиск" && (
             <>
               <input
+                type="search"
+                className="catalog-search"
                 aria-label="Искать"
-                placeholder="Поиск по каталогу"
+                placeholder="Название, категория или цвет"
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
-              {cards(
-                ids.filter((n) =>
-                  (products[n] + " " + cats[n + 1])
-                    .toLowerCase()
-                    .includes(query.trim().toLowerCase()),
-                ),
-              )}
+              {cards(ids.filter((id) => matchesProduct(id, query)))}
             </>
           )}
           {modal === "Избранное" && cards(fav)}
-          {modal === "Корзина" &&
-            (cart.length ? (
-              <>
+          {(cart.length > 0 || removed) && (
+            <div
+              hidden={modal !== "Корзина" || !cart.length}
+              className="basket-body"
+            >
+              <Form items={cart} done={done}>
                 {storageError && (
                   <p role="alert">
                     Недостаточно места для сохранения. Оформите заказ до
                     перезагрузки.
                   </p>
                 )}
+                {cart.length > 0 && undo}
                 {cart.map((i, n) => (
                   <div className="line" key={n}>
-                    <div>
-                      {(i.custom || !i.design) && (
-                        <img
-                          className="thumb"
-                          src={i.custom?.png ?? "/" + i.id + ".webp"}
-                          alt=""
-                        />
-                      )}
+                    {i.design ? (
+                      <div className="thumb">
+                        <Layers />
+                      </div>
+                    ) : i.custom ? (
+                      <img
+                        className="thumb custom-thumb"
+                        src={i.custom.png}
+                        alt=""
+                      />
+                    ) : (
+                      <ProductPhoto thumbnail id={i.id} color={i.color} />
+                    )}
+                    <div className="line-info">
                       <strong>{title(i)}</strong>
-                      <p>{details(i)}</p>
+                      {i.custom ? (
+                        <details>
+                          <summary>Параметры изделия</summary>
+                          <p>{details(i)}</p>
+                        </details>
+                      ) : (
+                        <p>{details(i)}</p>
+                      )}
                     </div>
+                    <button
+                      type="button"
+                      className="remove-line"
+                      aria-label={`Удалить ${title(i)}`}
+                      onClick={() => {
+                        remember({ line: i, index: n });
+                        save(cart.filter((_, j) => j !== n));
+                      }}
+                    >
+                      <Trash2 />
+                    </button>
                     <div className="between">
                       <Quantity
                         min={minimum(i)}
                         qty={i.qty}
-                        set={(qty) =>
-                          save(
-                            cart.map((x, j) => (j === n ? { ...x, qty } : x)),
-                          )
-                        }
+                        set={(qty) => {
+                          if (qty !== i.qty)
+                            save(
+                              cart.map((x, j) => (j === n ? { ...x, qty } : x)),
+                            );
+                        }}
                       />
                       <strong>{money(subtotal(cart, n))}</strong>
-                      <button
-                        aria-label="Удалить"
-                        onClick={() => save(cart.filter((_, j) => j !== n))}
-                      >
-                        <Trash2 />
-                      </button>
                     </div>
                   </div>
                 ))}
-                <h3>Итого {money(total(cart))}</h3>
-                <Form items={cart} done={done} />
-              </>
-            ) : (
-              <button className="primary" onClick={() => navigate(1)}>
-                Перейти в каталог
+                <button
+                  type="button"
+                  className="continue"
+                  onClick={() => open("")}
+                >
+                  {" "}
+                  <ChevronLeft /> Продолжить покупки
+                </button>
+              </Form>
+            </div>
+          )}
+          {modal === "Корзина" && !cart.length && (
+            <div className="empty-cart">
+              {undo}
+              <ShoppingBag />
+              <h3>Корзина пока пуста</h3>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => navigate(1)}
+              >
+                Перейти в каталог <ArrowRight />
               </button>
-            ))}
+            </div>
+          )}
           {modal === "Заявка принята" && order && (
-            <div>
+            <div className="confirmation">
+              <CircleCheck />
               {order.demo ? (
                 <span className="receipt">
                   Заказ сохранён. Демо-режим Telegram, сообщение не отправлено.
@@ -671,6 +904,13 @@ export default function Home() {
               ) : (
                 !order.demo && <p>Свяжемся с вами для уточнения деталей.</p>
               )}
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => open("")}
+              >
+                Вернуться в магазин
+              </button>
             </div>
           )}
           {modal === "Доставка" && (

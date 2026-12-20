@@ -1,5 +1,10 @@
 import {
   Check,
+  Shapes,
+  MoveDiagonal,
+  Type,
+  Palette,
+  SlidersHorizontal,
   ChevronDown,
   Download,
   Expand,
@@ -44,25 +49,13 @@ import {
 import { Preview, png, Shape } from "./Preview";
 import "./style.css";
 
-function Step({
-  n,
-  title,
-  children,
-}: {
-  n: number;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="card step">
-      <h2>
-        <span>{n}</span>
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
+const panels = [
+  ["Форма", "Форма изделия", Shapes],
+  ["Размер", "Размер и крепление", MoveDiagonal],
+  ["Надпись", "Надпись и шрифт", Type],
+  ["Цвета", "Цвета и рамка", Palette],
+  ["Опции", "Материал и дополнения", SlidersHorizontal],
+] as const;
 function Select({
   label,
   options,
@@ -178,10 +171,11 @@ export function App({
   onAdd,
   customization,
 }: {
-  customization?: { cat: number; text: string };
+  customization?: Design;
   onAdd?: (item: Item) => void;
 }) {
   const [d, change] = useState(initial(0)),
+    [panel, selectPanel] = useState(0),
     [scale, toggle] = useState(false),
     [zoom, expand] = useState(false),
     [open, drawer] = useState(false),
@@ -200,13 +194,38 @@ export function App({
   });
   const [, refresh] = useState(0);
   const opener = useRef<HTMLElement | null>(null);
-  const textField = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!customization) return;
-    change({ ...initial(customization.cat), text: customization.text });
+  const drafts = useRef(new Map<number, Design>());
+  function switchDesign(next: Design, tab = 0) {
+    drafts.current.set(d.cat, d);
+    change(next);
+    selectPanel(tab);
+    warnExport("");
     toggle(false);
-    textField.current?.focus();
+  }
+  const settings = useRef<HTMLElement>(null);
+  function openPanel(index: number) {
+    selectPanel(index);
+    const editor = settings.current;
+    const preview = editor?.previousElementSibling;
+    if (!editor || !preview || !window.matchMedia("(max-width: 959px)").matches)
+      return;
+    const offset =
+      editor.getBoundingClientRect().top -
+      preview.getBoundingClientRect().height;
+    if (offset < 0) window.scrollBy({ top: offset, behavior: "instant" });
+  }
+  const textField = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (customization) switchDesign(customization, 2);
   }, [customization]);
+  useLayoutEffect(() => {
+    if (d !== customization) return;
+    const frame = requestAnimationFrame(() => {
+      textField.current?.focus({ preventScroll: true });
+      textField.current?.select();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [customization, d]);
   useEffect(() => {
     const close = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) expand(false);
@@ -312,6 +331,9 @@ export function App({
         </span>
         <input
           ref={k === "text" ? textField : undefined}
+          onFocus={(event) => {
+            if (d[k] === p.sample) event.currentTarget.select();
+          }}
           maxLength={limit}
           value={d[k]}
           onChange={(e) => set({ [k]: e.target.value })}
@@ -327,7 +349,7 @@ export function App({
             <Layers size={32} strokeWidth={2.5} />
             Stariva<span>Print</span>
           </div>
-          <nav>
+          <nav aria-label="Тип изделия">
             {products.map((v, i) => {
               const Icon = [Tag, Sprout, TreePine][i];
               return (
@@ -336,7 +358,7 @@ export function App({
                   aria-pressed={i === d.cat}
                   onClick={() => {
                     if (d.cat !== i) {
-                      change(initial(i));
+                      switchDesign(drafts.current.get(i) ?? initial(i));
                       if (!onAdd) window.scrollTo(0, 0);
                     }
                   }}
@@ -363,15 +385,20 @@ export function App({
       </header>
       <main className="wrap">
         <div className="heading">
+          {onAdd && (
+            <span className="current-size">
+              {p.name} · {dimension(d)}
+            </span>
+          )}
           <h1>Конфигуратор</h1>
           <button
+            aria-label="Сбросить настройки"
             onClick={() => {
-              change(initial(d.cat));
-              toggle(false);
+              switchDesign(initial(d.cat));
             }}
           >
             <RotateCcw size={16} />
-            Сбросить настройки
+            Сбросить
           </button>
         </div>
         <div className="layout">
@@ -379,9 +406,10 @@ export function App({
             <div className={"card preview " + (zoom ? "zoom" : "")}>
               <div className="scene">
                 <Preview d={d} scale={scale} />
+                <span className="measure">{dimension(d)}</span>
                 <button
                   className="expand"
-                  aria-label="Развернуть превью"
+                  aria-label={zoom ? "Закрыть превью" : "Развернуть превью"}
                   onClick={() => expand(!zoom)}
                 >
                   {zoom ? <X /> : <Expand />}
@@ -390,7 +418,7 @@ export function App({
               <div className="tools">
                 <button onClick={() => toggle(!scale)} aria-pressed={scale}>
                   <Ruler size={19} />
-                  Показать масштаб
+                  Масштаб
                   <i className={scale ? "on" : ""} />
                 </button>
                 <button disabled={busy} onClick={() => exportImage(false)}>
@@ -399,7 +427,219 @@ export function App({
                 </button>
               </div>
             </div>
-            <div className="card price">
+            <div className="summary">
+              <strong>{p.shapes[d.shape]}</strong>
+              <span>{p.mount[d.mount]}</span>
+              <span>
+                {palette[d.bg][0]} · {palette[d.fg][0]}
+              </span>
+            </div>
+          </aside>
+          <article ref={settings} className="card settings">
+            <div className="tabs" role="group" aria-label="Настройки изделия">
+              {panels.map(([label, title, Icon], i) => (
+                <button
+                  key={title}
+                  aria-pressed={i === panel}
+                  onClick={() => openPanel(i)}
+                >
+                  <Icon size={20} />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <section className="step" key={panel}>
+              <h2>{panels[panel][1]}</h2>
+              {panel === 0 && (
+                <>
+                  <div className="choices">
+                    {p.shapes.map((name, i) => (
+                      <button
+                        key={i}
+                        title={name}
+                        aria-pressed={d.shape === i}
+                        onClick={() =>
+                          set({
+                            shape: i,
+                            mount:
+                              d.cat === 1
+                                ? i === 4
+                                  ? 2
+                                  : d.mount === 2
+                                    ? 0
+                                    : d.mount
+                                : d.mount,
+                          })
+                        }
+                      >
+                        <Shape cat={d.cat} shape={i} />
+                        {name === "Скруглённый прямоугольник"
+                          ? "Скруглённый"
+                          : name}
+                        {i === d.shape && (
+                          <b>
+                            <Check size={12} strokeWidth={3} />
+                          </b>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {panel === 1 && (
+                <>
+                  <div className="choices sizes">
+                    {sizes.map((s, i) => (
+                      <button
+                        key={i}
+                        aria-pressed={i === d.size}
+                        onClick={() => set({ size: i })}
+                      >
+                        <strong>{s}</strong>
+                        {dimension(d, i)}
+                        {p.labels && <small>{p.labels[i]}</small>}
+                      </button>
+                    ))}
+                  </div>
+                  <Select
+                    label="Крепление"
+                    options={p.mount}
+                    value={d.mount}
+                    set={(mount) =>
+                      set({
+                        mount,
+                        ...(d.cat === 1
+                          ? {
+                              shape:
+                                mount === 2 ? 4 : d.shape === 4 ? 0 : d.shape,
+                            }
+                          : {}),
+                      })
+                    }
+                  />
+                  {long && <p className="bad">{invalid}</p>}
+                </>
+              )}
+              {panel === 2 && (
+                <>
+                  {field("text", p.field)}
+                  {d.cat === 1 && (
+                    <>
+                      {field("note", "Год / заметка (необязательно)")}
+                      <Select
+                        label="Иконка"
+                        options={icons}
+                        value={d.icon}
+                        set={(icon) => set({ icon })}
+                      />
+                    </>
+                  )}
+                  {d.cat === 2 && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={d.year}
+                        onChange={() => set({ year: !d.year })}
+                      />
+                      Добавить год ({year})
+                    </label>
+                  )}
+                  <label>Шрифт</label>
+                  <div className="flex flex-wrap gap-2">
+                    {fonts.map((f, i) => (
+                      <button
+                        className="chip"
+                        key={f}
+                        style={{ fontFamily: f, fontWeight: weights[i] }}
+                        aria-pressed={i === d.font}
+                        onClick={() => set({ font: i })}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {panel === 3 && (
+                <>
+                  {(["bg", "fg"] as const).map((k) => (
+                    <div key={k}>
+                      <label>
+                        {k === "bg" ? "Основа" : "Текст и рамка"}
+                        <small className="float-right">
+                          {palette[d[k]][0]}
+                        </small>
+                      </label>
+                      <div
+                        className="swatches"
+                        role="group"
+                        aria-label={k === "bg" ? "Основа" : "Текст и рамка"}
+                      >
+                        {palette.map(([name, color], i) => (
+                          <button
+                            className="color"
+                            key={name}
+                            title={name}
+                            aria-label={name}
+                            aria-pressed={i === d[k]}
+                            style={{ color }}
+                            onClick={() => set({ [k]: i })}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {d.bg === d.fg && <p className="bad">{invalid}</p>}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={d.frame}
+                      onChange={() => set({ frame: !d.frame })}
+                    />
+                    Рельефная рамка по краю
+                  </label>
+                </>
+              )}
+              {panel === 4 && (
+                <>
+                  <Select
+                    label="Материал"
+                    options={p.materials.map(([n, v]) =>
+                      v ? n + " (+" + money(v) + ")" : n,
+                    )}
+                    value={d.material}
+                    set={(material) => set({ material })}
+                  />
+                  {d.cat === 1 ? (
+                    <p className="notice">
+                      Не выгорает на солнце и не боится морозов
+                    </p>
+                  ) : (
+                    <>
+                      <Select
+                        label="Фурнитура"
+                        options={p.extras.map(
+                          (n, i) =>
+                            n + (i ? " (+" + money(p.extra) + "/шт.)" : ""),
+                        )}
+                        value={d.extra}
+                        set={(extra) => set({ extra })}
+                      />
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={d.gift}
+                          onChange={() => set({ gift: !d.gift })}
+                        />
+                        {p.option} (+{money(p.fee)}
+                        {p.once ? " за заказ" : "/шт."})
+                      </label>
+                    </>
+                  )}
+                </>
+              )}
+            </section>
+            <div className="price">
               <div className="row">
                 <strong>Количество</strong>
                 <small>от {p.min} шт.</small>
@@ -420,7 +660,7 @@ export function App({
                 <div>
                   <small>{money(unit * (1 - discount / 100))} / шт.</small>
                   {discount > 0 && <b className="discount">−{discount}%</b>}
-                  <h2>{money(total)}</h2>
+                  <h2 aria-live="polite">{money(total)}</h2>
                 </div>
                 <button
                   className="cta"
@@ -436,7 +676,14 @@ export function App({
                   {Math.round(100 - next[1] * 100)}%
                 </small>
               )}
-              {invalid && <p className="bad">{invalid}</p>}
+              {invalid && (
+                <button
+                  className="bad"
+                  onClick={() => openPanel(!long && d.bg === d.fg ? 3 : 2)}
+                >
+                  {invalid}
+                </button>
+              )}
               {exportError && (
                 <p className="bad" role="alert">
                   {exportError}
@@ -448,176 +695,6 @@ export function App({
                 </p>
               )}
             </div>
-          </aside>
-          <article>
-            <Step n={1} title="Форма изделия">
-              <div className="choices">
-                {p.shapes.map((name, i) => (
-                  <button
-                    key={i}
-                    title={name}
-                    aria-pressed={d.shape === i}
-                    onClick={() =>
-                      set({
-                        shape: i,
-                        mount:
-                          d.cat === 1
-                            ? i === 4
-                              ? 2
-                              : d.mount === 2
-                                ? 0
-                                : d.mount
-                            : d.mount,
-                      })
-                    }
-                  >
-                    <Shape cat={d.cat} shape={i} />
-                    {name === "Скруглённый прямоугольник"
-                      ? "Скруглённый"
-                      : name}
-                    {i === d.shape && (
-                      <b>
-                        <Check size={12} strokeWidth={3} />
-                      </b>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </Step>
-            <Step n={2} title="Размер и крепление">
-              <div className="choices sizes">
-                {sizes.map((s, i) => (
-                  <button
-                    key={i}
-                    aria-pressed={i === d.size}
-                    onClick={() => set({ size: i })}
-                  >
-                    <strong>{s}</strong>
-                    {dimension(d, i)}
-                    {p.labels && <small>{p.labels[i]}</small>}
-                  </button>
-                ))}
-              </div>
-              <Select
-                label="Крепление"
-                options={p.mount}
-                value={d.mount}
-                set={(mount) =>
-                  set({
-                    mount,
-                    ...(d.cat === 1
-                      ? { shape: mount === 2 ? 4 : d.shape === 4 ? 0 : d.shape }
-                      : {}),
-                  })
-                }
-              />
-              {long && <p className="bad">{invalid}</p>}
-            </Step>
-            <Step n={3} title="Надпись">
-              {field("text", p.field)}
-              {d.cat === 1 && (
-                <>
-                  {field("note", "Год / заметка (необязательно)")}
-                  <Select
-                    label="Иконка"
-                    options={icons}
-                    value={d.icon}
-                    set={(icon) => set({ icon })}
-                  />
-                </>
-              )}
-              {d.cat === 2 && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={d.year}
-                    onChange={() => set({ year: !d.year })}
-                  />
-                  Добавить год ({year})
-                </label>
-              )}
-              <label>Шрифт</label>
-              <div className="flex flex-wrap gap-2">
-                {fonts.map((f, i) => (
-                  <button
-                    className="chip"
-                    key={f}
-                    style={{ fontFamily: f, fontWeight: weights[i] }}
-                    aria-pressed={i === d.font}
-                    onClick={() => set({ font: i })}
-                  >
-                    {f}
-                  </button>
-                ))}
-              </div>
-            </Step>
-            <Step n={4} title="Цвета и рамка">
-              {(["bg", "fg"] as const).map((k) => (
-                <div key={k}>
-                  <label>
-                    {k === "bg" ? "Основа" : "Текст и рамка"}
-                    <small className="float-right">{palette[d[k]][0]}</small>
-                  </label>
-                  <div className="row">
-                    {palette.map(([name, color], i) => (
-                      <button
-                        className="color"
-                        key={name}
-                        title={name}
-                        aria-label={name}
-                        aria-pressed={i === d[k]}
-                        style={{ background: color }}
-                        onClick={() => set({ [k]: i })}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {d.bg === d.fg && <p className="bad">{invalid}</p>}
-              <label>
-                <input
-                  type="checkbox"
-                  checked={d.frame}
-                  onChange={() => set({ frame: !d.frame })}
-                />
-                Рельефная рамка по краю
-              </label>
-            </Step>
-            <Step n={5} title="Материал и дополнения">
-              <Select
-                label="Материал"
-                options={p.materials.map(
-                  ([n, v]) => n + " (+" + money(v) + ")",
-                )}
-                value={d.material}
-                set={(material) => set({ material })}
-              />
-              {d.cat === 1 ? (
-                <p className="notice">
-                  Не выгорает на солнце и не боится морозов
-                </p>
-              ) : (
-                <>
-                  <Select
-                    label="Фурнитура"
-                    options={p.extras.map(
-                      (n, i) => n + (i ? " (+" + money(p.extra) + "/шт.)" : ""),
-                    )}
-                    value={d.extra}
-                    set={(extra) => set({ extra })}
-                  />
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={d.gift}
-                      onChange={() => set({ gift: !d.gift })}
-                    />
-                    {p.option} (+{money(p.fee)}
-                    {p.once ? " за заказ" : "/шт."})
-                  </label>
-                </>
-              )}
-            </Step>
           </article>
         </div>
       </main>
