@@ -1,37 +1,43 @@
 "use client";
-import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
-  Heart,
-  Search,
-  ShoppingBag,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  WandSparkles,
-  Sparkles,
-  Leaf,
-  Truck,
+  Heart,
   Layers,
+  Leaf,
   Menu,
-  X,
+  Search,
+  ShoppingBag,
+  Sparkles,
   Trash2,
+  Truck,
+  WandSparkles,
+  X,
 } from "lucide-react";
 import Script from "next/script";
-import { createElement } from "react";
-import { Swatches, Quantity } from "./designer";
+import {
+  createElement,
+  type FormEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Quantity, Swatches } from "./designer";
 import {
   cats,
-  products,
   cost,
-  minimum,
-  subtotal,
-  total,
-  money,
-  item,
-  title,
   details,
   type Item,
+  item,
+  minimum,
+  money,
+  products,
+  subtotal,
+  title,
+  total,
 } from "./products";
+
 const links = [
   "Конфигуратор",
   "Каталог",
@@ -73,32 +79,60 @@ function Logo() {
     </a>
   );
 }
+type Receipt = {
+  id: string;
+  demo?: string;
+  notification?: "sent" | "demo" | "failed" | "pending";
+};
+
 function Form({
   items,
   done,
 }: {
   items?: Item[];
-  done: (id: string, demo?: string) => void;
+  done: (receipt: Receipt, submitted?: Item[]) => void;
 }) {
   const [busy, set] = useState(false),
     [error, fail] = useState("");
+  const attempt = useRef<{ id: string; body: FormData; items?: Item[] }>(null);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget,
-      body = new FormData(form);
-    if (items) body.set("items", JSON.stringify(items));
+    const form = e.currentTarget;
+    if (!attempt.current) {
+      const body = new FormData(form);
+      if (items) body.set("items", JSON.stringify(items));
+      attempt.current = { id: crypto.randomUUID(), body, items };
+    }
+    const submitted = attempt.current;
     set(true);
     fail("");
     try {
-      const r = await fetch("/api/orders", { method: "POST", body });
-      if (!r.ok) throw Error();
-      const { id, demo } = await r.json();
+      const r = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Idempotency-Key": submitted.id },
+        body: submitted.body,
+      });
+      if (!r.ok) {
+        if (
+          r.status === 400 ||
+          (await r.json().catch(() => null))?.error === "save_failed"
+        ) {
+          attempt.current = null;
+          fail(
+            r.status === 400
+              ? "Проверьте поля и размер файла."
+              : "Не удалось сохранить заказ. Попробуйте позже.",
+          );
+          return;
+        }
+        throw Error();
+      }
+      const receipt: Receipt = await r.json();
+      attempt.current = null;
       form.reset();
-      done(id, demo);
+      done(receipt, submitted.items);
     } catch {
-      fail(
-        "Не удалось отправить. Проверьте поля и размер файла или попробуйте позже.",
-      );
+      fail("Не удалось получить ответ. Повторите отправку той же заявки.");
     } finally {
       set(false);
     }
@@ -172,9 +206,9 @@ export default function Home() {
     [query, search] = useState(""),
     [selected, color] = useState(variants.map((v) => v[0]!)),
     [ready, start] = useState(false),
-    [demo, setDemo] = useState(""),
     [storageError, setStorageError] = useState(false),
-    [order, receipt] = useState(""),
+    [order, setReceipt] = useState<Receipt>(),
+    [retrying, setRetrying] = useState(false),
     [photo, zoom] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -292,10 +326,34 @@ export default function Home() {
       </p>
     );
   }
-  function done(id: string, demo?: string) {
-    setDemo(demo || "");
-    receipt(id.slice(0, 8));
+  function done(receipt: Receipt, submitted?: Item[]) {
+    if (submitted) {
+      const sent = new Set(submitted);
+      save((current) => current.filter((line) => !sent.has(line)));
+    }
+    setReceipt(receipt);
     open("Заявка принята");
+  }
+  async function retryNotification() {
+    if (!order || retrying) return;
+    setRetrying(true);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "PATCH",
+        headers: { "Idempotency-Key": order.id },
+      });
+      if (!response.ok) throw Error();
+      const next: Receipt = await response.json();
+      setReceipt((current) => (current?.id === order.id ? next : current));
+    } catch {
+      setReceipt((current) =>
+        current?.id === order.id
+          ? { ...current, notification: "failed" }
+          : current,
+      );
+    } finally {
+      setRetrying(false);
+    }
   }
   const ids = products.map((_, n) => n);
   return (
@@ -576,33 +634,44 @@ export default function Home() {
                   </div>
                 ))}
                 <h3>Итого {money(total(cart))}</h3>
-                <Form
-                  items={cart}
-                  done={(id, demo) => {
-                    save([]);
-                    done(id, demo);
-                  }}
-                />
+                <Form items={cart} done={done} />
               </>
             ) : (
               <button className="primary" onClick={() => navigate(1)}>
                 Перейти в каталог
               </button>
             ))}
-          {modal === "Заявка принята" && (
-            <p>
-              {demo ? (
+          {modal === "Заявка принята" && order && (
+            <div>
+              {order.demo ? (
                 <span className="receipt">
                   Заказ сохранён. Демо-режим Telegram, сообщение не отправлено.
                   {"\n\n"}
-                  {demo}
+                  {order.demo}
                 </span>
               ) : (
-                <>
-                  Номер заявки № {order}. Свяжемся с вами для уточнения деталей.
-                </>
+                <p>Номер заявки № {order.id.slice(0, 8)}.</p>
               )}
-            </p>
+              {order.notification === "failed" ||
+              order.notification === "pending" ? (
+                <>
+                  <p role="status">
+                    Заказ сохранён. Доставка уведомления в Telegram не
+                    подтверждена.
+                  </p>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={retrying}
+                    onClick={retryNotification}
+                  >
+                    {retrying ? "Отправляем…" : "Повторить уведомление"}
+                  </button>
+                </>
+              ) : (
+                !order.demo && <p>Свяжемся с вами для уточнения деталей.</p>
+              )}
+            </div>
           )}
           {modal === "Доставка" && (
             <p>

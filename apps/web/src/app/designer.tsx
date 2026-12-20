@@ -1,28 +1,28 @@
 "use client";
-import { useState, useEffect } from "react";
 import {
-  Tag,
-  Sprout,
-  Snowflake,
+  Check,
   KeyRound,
   Maximize2,
   Minimize2,
-  ShoppingBag,
   Minus,
   Plus,
-  Check,
   RotateCcw,
+  ShoppingBag,
+  Snowflake,
+  Sprout,
+  Tag,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
-  types,
-  shapes,
-  fonts,
   colors,
-  palette,
-  sizes,
-  discount,
   cost,
+  discount,
+  fonts,
   type Item,
+  palette,
+  shapes,
+  sizes,
+  types,
 } from "./products";
 export function Quantity({
   min = 1,
@@ -36,6 +36,7 @@ export function Quantity({
   return (
     <div className="quantity">
       <button
+        type="button"
         aria-label="Уменьшить"
         disabled={qty <= min}
         onClick={() => set(qty - 1)}
@@ -59,6 +60,7 @@ export function Quantity({
         }}
       />
       <button
+        type="button"
         aria-label="Увеличить"
         disabled={qty === 999}
         onClick={() => set(qty + 1)}
@@ -81,6 +83,7 @@ export function Swatches({
     <div className="swatches">
       {list.map((i) => (
         <button
+          type="button"
           key={i}
           title={colors[i]}
           aria-label={colors[i]}
@@ -132,8 +135,15 @@ export function Designer({ add }: { add: (i: Item) => void }) {
         .querySelector<HTMLInputElement>('[aria-label="Надпись"]')
         ?.select();
     }
+    function close(e: KeyboardEvent) {
+      if (e.key === "Escape") expand(false);
+    }
     window.addEventListener("customize", customize);
-    return () => window.removeEventListener("customize", customize);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("customize", customize);
+      window.removeEventListener("keydown", close);
+    };
   }, []);
   const d = i.design;
   function change(p: Partial<typeof d>) {
@@ -141,12 +151,7 @@ export function Designer({ add }: { add: (i: Item) => void }) {
   }
   const width = [238, 155, 234, 217, 208, 122][d.shape]!;
   return (
-    <div
-      className={"designer " + (full ? "full" : "")}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") expand(false);
-      }}
-    >
+    <div className={"designer " + (full ? "full" : "")}>
       <div className="options panel">
         <h3>
           <b>1</b>Тип изделия
@@ -154,6 +159,7 @@ export function Designer({ add }: { add: (i: Item) => void }) {
         <div className="choices">
           {[Tag, Sprout, Snowflake, KeyRound].map((Icon, id) => (
             <button
+              type="button"
               key={id}
               aria-pressed={id === i.id}
               onClick={() => set({ ...i, id })}
@@ -169,6 +175,7 @@ export function Designer({ add }: { add: (i: Item) => void }) {
         <div className="row">
           {shapes.map((s, shape) => (
             <button
+              type="button"
               key={s}
               aria-pressed={shape === d.shape}
               onClick={() => change({ shape })}
@@ -213,6 +220,7 @@ export function Designer({ add }: { add: (i: Item) => void }) {
         <div className="row">
           {sizes.map((s, size) => (
             <button
+              type="button"
               key={s}
               aria-pressed={size === d.size}
               onClick={() => change({ size })}
@@ -228,10 +236,11 @@ export function Designer({ add }: { add: (i: Item) => void }) {
         <div className="between">
           <strong>Предпросмотр</strong>
           <div>
-            <button title="Сбросить" onClick={() => set(initial)}>
+            <button type="button" title="Сбросить" onClick={() => set(initial)}>
               <RotateCcw />
             </button>
             <button
+              type="button"
               title={full ? "Свернуть" : "На весь экран"}
               onClick={() => expand(!full)}
             >
@@ -240,7 +249,12 @@ export function Designer({ add }: { add: (i: Item) => void }) {
           </div>
         </div>
         <div className="stage">
-          <svg viewBox="0 0 400 270" style={{ width: 78 + d.size * 10 + "%" }}>
+          <svg
+            role="img"
+            aria-label="Предпросмотр изделия"
+            viewBox="0 0 400 270"
+            style={{ width: 78 + d.size * 10 + "%" }}
+          >
             <defs>
               <linearGradient id="shine">
                 <stop stopColor="white" stopOpacity="0" />
@@ -296,6 +310,7 @@ export function Designer({ add }: { add: (i: Item) => void }) {
             {cost(i)} ₽ {discount(i) > 0 && <small>−{discount(i)}%</small>}
           </strong>
           <button
+            type="button"
             className="primary"
             disabled={!d.label.trim()}
             onClick={() => {

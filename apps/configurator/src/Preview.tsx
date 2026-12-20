@@ -1,11 +1,15 @@
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import {
   type Design,
-  products,
-  palette,
   fonts,
+  palette,
+  products,
   weights,
   year,
 } from "./config/pricingConfig";
+import { files } from "./fonts";
+
 const rect = (w: number, h: number, r: number) =>
   `M${r} 0H${w - r}Q${w} 0 ${w} ${r}V${h - r}Q${w} ${h} ${w - r} ${h}H${r}Q0 ${h} 0 ${h - r}V${r}Q0 0 ${r} 0Z`;
 const oval = "M0 50A50 50 0 1 1 100 50A50 50 0 1 1 0 50Z";
@@ -322,12 +326,23 @@ export function Preview({ d, scale }: { d: Design; scale: boolean }) {
     </svg>
   );
 }
-import { files } from "./fonts";
-export async function png(d: Design, scope: Document | ShadowRoot) {
-  await document.fonts.ready;
-  const svg = scope.querySelector("#model")!.cloneNode(true) as SVGSVGElement;
+
+export async function png(d: Design, scale: boolean) {
   const family = fonts[d.font],
     weight = weights[d.font];
+  await document.fonts.load(`${weight} 100px "${family}"`, d.text + d.note);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  let svg: SVGSVGElement;
+  try {
+    // Render the captured design after its fonts load, without reading the live preview.
+    flushSync(() => root.render(<Preview d={d} scale={scale} />));
+    const model = host.querySelector("svg");
+    if (!model) throw new Error("Missing preview");
+    svg = model;
+  } finally {
+    root.unmount();
+  }
   const css = await Promise.all(
     ["latin", "cyrillic"].map(async (lang) => {
       const url = files[d.font][lang === "latin" ? 0 : 1];

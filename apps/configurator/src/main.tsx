@@ -1,41 +1,47 @@
-import { useEffect, useState, type ReactNode, type FormEvent } from "react";
-
 import {
-  Layers,
-  ShoppingBag,
-  Tag,
-  Sprout,
-  TreePine,
-  RotateCcw,
-  Expand,
-  Download,
-  Ruler,
   Check,
+  ChevronDown,
+  Download,
+  Expand,
+  Layers,
   Minus,
   Plus,
-  X,
-  Trash2,
-  ChevronDown,
+  RotateCcw,
+  Ruler,
+  ShoppingBag,
   ShoppingCart,
+  Sprout,
+  Tag,
+  Trash2,
+  TreePine,
+  X,
 } from "lucide-react";
 import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  type Design,
+  details,
+  dimension,
+  fonts,
+  type Item,
+  icons,
   initial,
   lineTotal,
-  products,
-  fonts,
-  weights,
-  palette,
-  icons,
-  year,
-  sizes,
-  price,
-  details,
   money,
-  dimension,
-  type Design,
-  type Item,
+  palette,
+  price,
+  products,
+  sizes,
+  weights,
+  year,
 } from "./config/pricingConfig";
-import { Preview, Shape, png } from "./Preview";
+import { Preview, png, Shape } from "./Preview";
 import "./style.css";
 
 function Step({
@@ -127,11 +133,52 @@ function Count({ d, set }: { d: Design; set: (v: number) => void }) {
   );
 }
 const key = "stariva-cart-v1";
-export function App({
-  scope = document,
-  onAdd,
+
+function OrderDialog({
+  children,
+  label,
+  close,
+  opener,
+  dismissOnBackdrop = false,
 }: {
-  scope?: Document | ShadowRoot;
+  children: ReactNode;
+  label: string;
+  close: () => void;
+  opener: HTMLElement | null;
+  dismissOnBackdrop?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      opener?.focus();
+    };
+  }, [opener]);
+
+  return (
+    <dialog
+      ref={ref}
+      className="overlay"
+      aria-label={label}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      onPointerUp={(event) => {
+        if (dismissOnBackdrop && event.target === event.currentTarget) close();
+      }}
+    >
+      {children}
+    </dialog>
+  );
+}
+export function App({
+  onAdd,
+  customization,
+}: {
+  customization?: { cat: number; text: string };
   onAdd?: (item: Item) => void;
 }) {
   const [d, change] = useState(initial(0)),
@@ -139,7 +186,9 @@ export function App({
     [zoom, expand] = useState(false),
     [open, drawer] = useState(false),
     [busy, wait] = useState(false),
-    [error, warn] = useState(""),
+    [exportError, warnExport] = useState(""),
+    [storageError, warnStorage] = useState(""),
+    [checkoutError, warnCheckout] = useState(""),
     [result, done] = useState({ id: "", demo: "" });
   const [cart, update] = useState<Item[]>(() => {
     try {
@@ -150,13 +199,17 @@ export function App({
     }
   });
   const [, refresh] = useState(0);
+  const opener = useRef<HTMLElement | null>(null);
+  const textField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!customization) return;
+    change({ ...initial(customization.cat), text: customization.text });
+    toggle(false);
+    textField.current?.focus();
+  }, [customization]);
   useEffect(() => {
     const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        expand(false);
-        drawer(false);
-        done({ id: "", demo: "" });
-      }
+      if (e.key === "Escape" && !e.defaultPrevented) expand(false);
     };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
@@ -168,6 +221,9 @@ export function App({
   }, [d.font, d.text, d.note]);
   useEffect(() => {
     document.body.style.overflow = open || zoom || result.id ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, [open, zoom, result]);
   const set = (v: Partial<Design>) => change({ ...d, ...v });
   const p = products[d.cat],
@@ -185,32 +241,35 @@ export function App({
     update(items);
     try {
       localStorage.setItem(key, JSON.stringify(items));
-      warn("");
+      warnStorage("");
     } catch {
-      warn(
+      warnStorage(
         "Не хватает места для сохранения корзины. Оформите заказ до перезагрузки.",
       );
     }
   }
-  async function exportImage(add: boolean) {
+  async function exportImage(add: boolean, trigger?: HTMLElement) {
     wait(true);
     try {
-      const image = await png(d, scope);
+      const image = await png(d, scale);
       if (add) {
+        warnExport("");
         if (onAdd) {
           onAdd({ ...d, png: image });
           return;
         }
         save([...cart, { ...d, png: image }]);
+        opener.current = trigger ?? null;
         drawer(true);
       } else {
         const a = document.createElement("a");
         a.href = image;
         a.download = "StarivaPrint.png";
         a.click();
+        warnExport("");
       }
     } catch {
-      warn("Не удалось создать PNG. Обновите страницу.");
+      warnExport("Не удалось создать PNG. Обновите страницу.");
     } finally {
       wait(false);
     }
@@ -218,6 +277,7 @@ export function App({
   async function checkout(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     wait(true);
+    warnCheckout("");
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
@@ -232,7 +292,7 @@ export function App({
       save([]);
       drawer(false);
     } catch {
-      warn("Не удалось подтвердить отправку. Корзина сохранена.");
+      warnCheckout("Не удалось подтвердить отправку. Корзина сохранена.");
     } finally {
       wait(false);
     }
@@ -251,6 +311,7 @@ export function App({
           {d[k].length} / {limit}
         </span>
         <input
+          ref={k === "text" ? textField : undefined}
           maxLength={limit}
           value={d[k]}
           onChange={(e) => set({ [k]: e.target.value })}
@@ -287,7 +348,13 @@ export function App({
             })}
           </nav>
           {!onAdd && (
-            <button className="bag" onClick={() => drawer(true)}>
+            <button
+              className="bag"
+              onClick={(event) => {
+                opener.current = event.currentTarget;
+                drawer(true);
+              }}
+            >
               <ShoppingBag size={20} />
               Корзина <b>{cart.length}</b>
             </button>
@@ -358,7 +425,7 @@ export function App({
                 <button
                   className="cta"
                   disabled={busy || !!invalid}
-                  onClick={() => exportImage(true)}
+                  onClick={(event) => exportImage(true, event.currentTarget)}
                 >
                   <ShoppingCart size={21} />В корзину
                 </button>
@@ -369,7 +436,17 @@ export function App({
                   {Math.round(100 - next[1] * 100)}%
                 </small>
               )}
-              {(invalid || error) && <p className="bad">{invalid || error}</p>}
+              {invalid && <p className="bad">{invalid}</p>}
+              {exportError && (
+                <p className="bad" role="alert">
+                  {exportError}
+                </p>
+              )}
+              {storageError && (
+                <p className="bad" role="alert">
+                  {storageError}
+                </p>
+              )}
             </div>
           </aside>
           <article>
@@ -545,12 +622,13 @@ export function App({
         </div>
       </main>
       {open && (
-        <div className="overlay" onClick={() => drawer(false)}>
-          <div
-            className="drawer"
-            role="dialog"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <OrderDialog
+          label="Корзина"
+          close={() => drawer(false)}
+          opener={opener.current}
+          dismissOnBackdrop
+        >
+          <div className="drawer">
             <div className="row">
               <h2>Корзина</h2>
               <button aria-label="Закрыть" onClick={() => drawer(false)}>
@@ -630,7 +708,8 @@ export function App({
                     Комментарий к заказу
                     <textarea name="comment" maxLength={700} />
                   </label>
-                  <p className="bad">{error}</p>
+                  <p className="bad">{storageError}</p>
+                  <p className="bad">{checkoutError}</p>
                   <button className="cta w-full mt-5">
                     {busy ? "Отправляем…" : "Оформить заказ"}
                   </button>
@@ -638,10 +717,14 @@ export function App({
               </fieldset>
             )}
           </div>
-        </div>
+        </OrderDialog>
       )}
       {result.id && (
-        <div className="overlay">
+        <OrderDialog
+          label="Результат заказа"
+          close={() => done({ id: "", demo: "" })}
+          opener={opener.current}
+        >
           <div className="card modal">
             <h2>
               {result.demo
@@ -663,7 +746,7 @@ export function App({
               Готово
             </button>
           </div>
-        </div>
+        </OrderDialog>
       )}
     </>
   );

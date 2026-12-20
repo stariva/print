@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
-import { App } from "./main";
 import { fonts, weights } from "./config/pricingConfig";
 import { files } from "./fonts";
+import { App } from "./main";
 
 files.forEach((pair, i) =>
   pair.forEach((url, j) => {
@@ -15,6 +15,14 @@ files.forEach((pair, i) =>
 );
 class PrintDesigner extends HTMLElement {
   private root?: ReturnType<typeof createRoot>;
+  private customization?: { cat: number; text: string };
+  private customize = (event: Event) => {
+    const id = (event as CustomEvent<unknown>).detail;
+    if (id === 0) this.customization = { cat: 0, text: "Handmade" };
+    else if (id === 2) this.customization = { cat: 1, text: "Мята" };
+    else return;
+    this.render();
+  };
   connectedCallback() {
     const shadow = this.shadowRoot ?? this.attachShadow({ mode: "open" });
     const css = document.createElement("link");
@@ -24,9 +32,13 @@ class PrintDesigner extends HTMLElement {
     host.className = "embedded";
     shadow.replaceChildren(css, host);
     this.root = createRoot(host);
-    this.root.render(
+    window.addEventListener("customize", this.customize);
+    this.render();
+  }
+  private render() {
+    this.root?.render(
       <App
-        scope={shadow}
+        customization={this.customization}
         onAdd={(item) =>
           this.dispatchEvent(new CustomEvent("print-add", { detail: item }))
         }
@@ -34,6 +46,7 @@ class PrintDesigner extends HTMLElement {
     );
   }
   disconnectedCallback() {
+    window.removeEventListener("customize", this.customize);
     this.root?.unmount();
   }
 }
