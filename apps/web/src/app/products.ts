@@ -1,3 +1,15 @@
+import {
+  catalogPresets,
+  catalogDesign,
+  catalogShades,
+  products as custom,
+  palette as shades,
+  fonts as faces,
+  icons,
+  details as describe,
+  price,
+  money,
+} from "../../../configurator/src/config/pricingConfig";
 import { z } from "zod";
 export const cats = [
   "Все товары",
@@ -7,9 +19,9 @@ export const cats = [
   "Для дома и подарков",
 ];
 export const products = [
-  "Бирка «Handmade»",
+  "Бирка «" + catalogPresets[0].text + "»",
   "Подвеска «Снежинка»",
-  "Табличка «Мята»",
+  "Табличка «" + catalogPresets[2].text + "»",
   "Ваза «Спираль»",
 ];
 export const types = [
@@ -50,19 +62,13 @@ export const palette = [
   "#373c40",
   "#c89b56",
   "#a3a9ae",
-];
+].map((hex, index) => {
+  const shade = catalogShades[index];
+  return shade === undefined ? hex : (shades[shade]?.[1] ?? hex);
+});
 export const sizes = [40, 60, 80];
 const index = (n: number) => z.number().int().min(0).lt(n);
-import {
-  products as custom,
-  palette as shades,
-  fonts as faces,
-  icons,
-  details as describe,
-  price,
-  money,
-} from "../../../configurator/src/config/pricingConfig";
-export { money };
+export { money, catalogPresets, catalogDesign };
 const configured = z.object({
   cat: index(custom.length),
   shape: index(6),

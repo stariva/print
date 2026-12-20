@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { fonts, weights } from "./config/pricingConfig";
+import { type Design, fonts, weights } from "./config/pricingConfig";
 import { files } from "./fonts";
 import { App } from "./main";
 
@@ -15,14 +15,11 @@ files.forEach((pair, i) =>
 );
 class PrintDesigner extends HTMLElement {
   private root?: ReturnType<typeof createRoot>;
-  private customization?: { cat: number; text: string };
-  private customize = (event: Event) => {
-    const id = (event as CustomEvent<unknown>).detail;
-    if (id === 0) this.customization = { cat: 0, text: "Handmade" };
-    else if (id === 2) this.customization = { cat: 1, text: "Мята" };
-    else return;
+  private customization?: Design;
+  customize(design: Design) {
+    this.customization = design;
     this.render();
-  };
+  }
   connectedCallback() {
     const shadow = this.shadowRoot ?? this.attachShadow({ mode: "open" });
     const css = document.createElement("link");
@@ -32,7 +29,6 @@ class PrintDesigner extends HTMLElement {
     host.className = "embedded";
     shadow.replaceChildren(css, host);
     this.root = createRoot(host);
-    window.addEventListener("customize", this.customize);
     this.render();
   }
   private render() {
@@ -46,7 +42,6 @@ class PrintDesigner extends HTMLElement {
     );
   }
   disconnectedCallback() {
-    window.removeEventListener("customize", this.customize);
     this.root?.unmount();
   }
 }

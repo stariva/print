@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PNG } from "pngjs";
-import { initial, lineTotal, price } from "./src/config/pricingConfig.ts";
+import {
+  catalogDesign,
+  initial,
+  lineTotal,
+  palette,
+  price,
+  products,
+} from "./src/config/pricingConfig.ts";
 import { submit } from "./src/services/telegram.ts";
 
 test("Скидки и разовые опции", () => {
@@ -84,4 +91,40 @@ test("Telegram HTML и фото без обращения к сети", async (t
     submit({ ...order, items: Array(201).fill(order.items[0]) }),
   );
   assert.deepEqual(calls, []);
+});
+
+test("Персонализация товаров из каталога", () => {
+  for (const [id, text, shape, shades] of [
+    [
+      0,
+      "Handmade",
+      "Скруглённый прямоугольник",
+      [
+        [3, "Карамель"],
+        [0, "Шалфейный"],
+        [1, "Молочный"],
+      ],
+    ],
+    [
+      2,
+      "Мята",
+      "Прямоугольник на ножке",
+      [
+        [0, "Шалфейный"],
+        [2, "Терракота"],
+        [7, "Графит"],
+      ],
+    ],
+  ]) {
+    for (const [color, name] of shades) {
+      const d = catalogDesign(id, color);
+      assert.equal(d.text, text);
+      assert.equal(products[d.cat].shapes[d.shape], shape);
+      assert.equal(palette[d.bg][0], name);
+      assert.notEqual(d.bg, d.fg);
+      assert.equal(d.q, products[d.cat].min);
+    }
+  }
+  assert.equal(catalogDesign(1, 1), undefined);
+  assert.equal(catalogDesign(0, 7), undefined);
 });

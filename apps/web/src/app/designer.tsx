@@ -46,6 +46,7 @@ export function Quantity({
       <input
         aria-label="Количество"
         type="number"
+        inputMode="numeric"
         key={qty}
         min={min}
         max="999"
@@ -56,7 +57,10 @@ export function Quantity({
           set(n);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
         }}
       />
       <button
