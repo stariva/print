@@ -8,19 +8,20 @@ import { ORPCReactProvider } from "~/orpc/react";
 
 import "~/app/styles.css";
 
+const description = `Личный кабинет ${APP_CONFIG.name}. Управление профилем и настройками безопасности.`;
+
 export const metadata: Metadata = {
   metadataBase: new URL(
     env.VERCEL_ENV === "production" ? APP_CONFIG.url : "http://localhost:3000",
   ),
-  title: "Bun Turbo Starter",
-  description:
-    "Простой монорепозиторий с общим бэкендом для веб- и мобильных приложений",
+  title: { default: APP_CONFIG.name, template: `%s | ${APP_CONFIG.name}` },
+  description,
   openGraph: {
-    title: "Bun Turbo Starter",
-    description:
-      "Простой монорепозиторий с общим бэкендом для веб- и мобильных приложений",
+    title: APP_CONFIG.name,
+    description,
     url: APP_CONFIG.url,
-    siteName: "Bun Turbo Starter",
+    siteName: APP_CONFIG.name,
+    locale: "ru_RU",
   },
 };
 
