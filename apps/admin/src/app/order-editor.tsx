@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { finances, type Production, rubles, stages } from "./production";
+import type { Resource } from "./resources";
 import { saveRecord } from "./workshop-actions";
 
 const fields = [
@@ -17,17 +18,21 @@ export function OrderEditor({
   id,
   version,
   record,
+  resources,
 }: {
   id: string;
   version: number;
   record: Production;
+  resources: Resource[];
 }) {
   const [message, action, pending] = useActionState(saveRecord, "");
   const [draft, setDraft] = useState(record);
   const { costs, balance } = finances(draft);
   const dirty =
     fields.some(([key]) => draft[key] !== record[key]) ||
-    draft.stage !== record.stage;
+    draft.stage !== record.stage ||
+    draft.materialId !== record.materialId ||
+    draft.printerId !== record.printerId;
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="id" value={id} />
@@ -54,6 +59,43 @@ export function OrderEditor({
             ))}
           </select>
         </label>
+        {(["material", "printer"] as const).map((kind) => {
+          const key = kind === "material" ? "materialId" : "printerId";
+          const rate = kind === "material" ? "perKg" : "perHour";
+          const options = resources.filter((entry) => entry.kind === kind);
+          return (
+            <label key={kind} className="min-w-0">
+              {kind === "material" ? "Материал" : "Принтер"}
+              <select
+                name={key}
+                className="mt-1 block w-full rounded-lg border bg-background p-2"
+                value={draft[key] ?? ""}
+                onChange={(event) => {
+                  const entry = options.find(
+                    (option) => option.id === event.target.value,
+                  );
+                  setDraft({
+                    ...draft,
+                    [key]: entry?.id,
+                    [rate]: entry?.rate ?? draft[rate],
+                  });
+                }}
+              >
+                <option value="">Без привязки</option>
+                {options.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name}
+                    {entry.kind === "printer" ? ` · ${entry.state}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        })}
+        <p className="col-span-2 text-xs text-muted-foreground">
+          Выбор подставляет текущий тариф. Введите фактический расход и время, в
+          том числе для отменённых заказов.
+        </p>
         {fields.map(([key, label, max]) => (
           <label key={key} className="min-w-0">
             {label}

@@ -1,8 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { link, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdir,
+  readdir,
+  readFile,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { initial, type Production, production } from "./production";
+import { type Resource, resource } from "./resources";
 
 const order = z.object({
   id: z.uuidv4(),
@@ -73,15 +81,79 @@ export async function saveProduction(
 ) {
   const current = await readOrder(root, id);
   if (current.version !== version) return false;
-  const dir = path.join(root, id);
+  if (record.materialId || record.printerId) {
+    const { resources } = await loadResources(root);
+    if (
+      record.materialId &&
+      !resources.some(
+        (r) => r.kind === "material" && r.id === record.materialId,
+      )
+    )
+      return false;
+    if (
+      record.printerId &&
+      !resources.some((r) => r.kind === "printer" && r.id === record.printerId)
+    )
+      return false;
+  }
+  return publish(
+    path.join(root, id),
+    `production-${version + 1}.json`,
+    production.parse(record),
+  );
+}
+
+export async function loadResources(root: string) {
+  const files = await readdir(root).catch((error) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  const version = files.reduce((max, file) => {
+    const match = /^resources-(\d+)\.json$/.exec(file);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  const resources = version
+    ? resource
+        .array()
+        .parse(
+          JSON.parse(
+            await readFile(
+              path.join(root, `resources-${version}.json`),
+              "utf8",
+            ),
+          ),
+        )
+    : [];
+  return { resources, version };
+}
+
+export async function saveResource(
+  root: string,
+  version: number,
+  value: Resource,
+) {
+  const current = await loadResources(root);
+  if (current.version !== version) return false;
+  const entry = resource.parse(value);
+  const index = current.resources.findIndex((r) => r.id === entry.id);
+  if (index === -1) current.resources.push(entry);
+  else {
+    if (current.resources[index]?.kind !== entry.kind) return false;
+    current.resources[index] = entry;
+  }
+  await mkdir(root, { recursive: true });
+  return publish(root, `resources-${version + 1}.json`, current.resources);
+}
+
+async function publish(dir: string, name: string, value: unknown) {
   const temp = path.join(dir, `.draft-${randomUUID()}`);
-  await writeFile(temp, JSON.stringify(production.parse(record)), {
+  await writeFile(temp, JSON.stringify(value), {
     flag: "wx",
     mode: 0o600,
   });
   try {
     // Publish an immutable revision only if another editor hasn't saved it first.
-    await link(temp, path.join(dir, `production-${version + 1}.json`));
+    await link(temp, path.join(dir, name));
     return true;
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "EEXIST")

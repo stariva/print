@@ -11,8 +11,95 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { loadOrders, saveProduction } from "./order-store";
+import {
+  loadOrders,
+  loadResources,
+  saveProduction,
+  saveResource,
+} from "./order-store";
 import { finances, initial, production } from "./production";
+import { type Resource, resourceUsage } from "./resources";
+
+test("Исправление расхода заменяет прежний расход, не меняя тариф заказа", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "stariva-stock-"));
+  const id = randomUUID();
+  const dir = path.join(root, id);
+  const material: Resource = {
+    id: randomUUID(),
+    kind: "material",
+    name: "PLA",
+    color: "#abcdef",
+    rate: 1200,
+    received: 1000,
+    threshold: 100,
+  };
+  const printer: Resource = {
+    id: randomUUID(),
+    kind: "printer",
+    name: "№1",
+    state: "Свободен",
+    rate: 60,
+  };
+  await mkdir(dir);
+  await writeFile(
+    path.join(dir, "order.json"),
+    JSON.stringify({
+      id,
+      created: new Date().toISOString(),
+      name: "Тест",
+      contact: "test",
+      note: "",
+    }),
+  );
+  try {
+    assert.equal(await saveResource(root, 0, material), true);
+    assert.equal(await saveResource(root, 0, printer), false);
+    assert.equal(await saveResource(root, 1, printer), true);
+    const record = {
+      ...initial,
+      materialId: material.id,
+      printerId: printer.id,
+      perKg: material.rate,
+      perHour: printer.rate,
+      grams: 100,
+      minutes: 60,
+    };
+    assert.equal(
+      await saveProduction(root, id, 0, { ...record, printerId: material.id }),
+      false,
+    );
+    assert.equal(await saveProduction(root, id, 0, record), true);
+    assert.equal(
+      await saveProduction(root, id, 1, { ...record, grams: 200, minutes: 90 }),
+      true,
+    );
+    assert.equal(
+      await saveResource(root, 2, { ...material, rate: 1500 }),
+      true,
+    );
+    const { orders } = await loadOrders(root, false);
+    const usage = resourceUsage(orders);
+    assert.equal(usage.get(material.id), 200);
+    assert.equal(usage.get(printer.id), 90);
+    assert.equal(finances(orders[0]?.record ?? initial).costs, 33000);
+    assert.equal((await loadResources(root)).resources[0]?.rate, 1500);
+  } finally {
+    for (const file of [
+      "order.json",
+      "production-1.json",
+      "production-2.json",
+    ]) {
+      await unlink(path.join(dir, file)).catch(() => {});
+    }
+    for (const version of [1, 2, 3]) {
+      await unlink(path.join(root, `resources-${version}.json`)).catch(
+        () => {},
+      );
+    }
+    await rmdir(dir);
+    await rmdir(root);
+  }
+});
 
 test("Расходы округляются до копеек, оплата учитывается отдельно", () => {
   const record = production.parse({

@@ -1,8 +1,14 @@
 import "server-only";
 import path from "node:path";
 import { env } from "~/env";
-import { loadOrders, saveProduction } from "./order-store";
+import {
+  loadOrders,
+  loadResources,
+  saveProduction,
+  saveResource,
+} from "./order-store";
 import type { Production } from "./production";
+import type { Resource } from "./resources";
 
 function directory() {
   const root = env.ORDERS_DIR ?? path.resolve(process.cwd(), "../web/.orders");
@@ -11,7 +17,16 @@ function directory() {
 }
 
 export async function readWorkshop() {
-  return loadOrders(directory(), !env.ORDERS_DIR);
+  const root = directory();
+  const [orders, inventory] = await Promise.all([
+    loadOrders(root, !env.ORDERS_DIR),
+    loadResources(root),
+  ]);
+  return { ...orders, inventory };
+}
+
+export function updateResource(version: number, entry: Resource) {
+  return saveResource(directory(), version, entry);
 }
 
 export function updateWorkshop(

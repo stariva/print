@@ -10,6 +10,8 @@ export const stages = [
 const amount = z.number().nonnegative().max(10_000_000).multipleOf(0.01);
 
 export const production = z.object({
+  materialId: z.uuidv4().optional(),
+  printerId: z.uuidv4().optional(),
   stage: z.enum(stages),
   received: amount,
   grams: z.number().int().min(0).max(1_000_000),

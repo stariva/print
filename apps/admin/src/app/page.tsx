@@ -55,7 +55,15 @@ function Cover() {
   );
 }
 
-async function Panel() {
+const sections = [
+  ["overview", "Обзор"],
+  ["orders", "Заказы"],
+  ["material", "Склад"],
+  ["printer", "Принтеры"],
+] as const;
+type PageProps = { searchParams: Promise<{ section?: string | string[] }> };
+
+async function Panel({ searchParams }: PageProps) {
   const owner = await getOwner();
   if (!owner)
     return (
@@ -76,6 +84,8 @@ async function Panel() {
         </div>
       </main>
     );
+  const requested = (await searchParams).section;
+  const active = sections.find(([key]) => key === requested)?.[0] ?? "overview";
   return (
     <>
       <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 md:px-8">
@@ -85,15 +95,30 @@ async function Panel() {
           <Logout />
         </div>
       </header>
-      <Workshop />
+      <nav
+        className="mx-auto mb-6 grid max-w-6xl grid-cols-2 gap-2 px-4 sm:flex md:px-8"
+        aria-label="Разделы мастерской"
+      >
+        {sections.map(([key, title]) => (
+          <a
+            key={key}
+            href={key === "overview" ? "/" : `/?section=${key}`}
+            aria-current={key === active ? "page" : undefined}
+            className="rounded-full border px-5 py-2.5 text-center text-sm font-semibold hover:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+          >
+            {title}
+          </a>
+        ))}
+      </nav>
+      <Workshop section={active} />
     </>
   );
 }
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps) {
   return (
     <Suspense fallback={<p className="p-6">Проверяем доступ…</p>}>
-      <Panel />
+      <Panel searchParams={searchParams} />
     </Suspense>
   );
 }

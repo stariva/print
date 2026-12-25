@@ -1,9 +1,15 @@
 import { logger } from "@acme/config";
+import { Inventory } from "./inventory";
 import { OrderEditor } from "./order-editor";
 import { finances, rubles } from "./production";
+import { resourceUsage } from "./resources";
 import { readWorkshop } from "./workshop-store";
 
-export async function Workshop() {
+export async function Workshop({
+  section,
+}: {
+  section: "overview" | "orders" | "material" | "printer";
+}) {
   const data = await readWorkshop().catch(() => {
     logger.error("workshop.read_failed");
     return null;
@@ -15,7 +21,38 @@ export async function Workshop() {
         доступа.
       </p>
     );
-  const { orders, skipped } = data;
+  const { orders, skipped, inventory } = data;
+  const usage = resourceUsage(orders);
+  const warning = skipped > 0 && (
+    <p role="alert">
+      Не удалось прочитать заявок: {skipped}. Итоги и остатки неполные.
+    </p>
+  );
+  if (section === "material" || section === "printer") {
+    return (
+      <main className="mx-auto max-w-6xl space-y-6 px-4 pb-16 md:px-8">
+        {warning}
+        <Inventory kind={section} inventory={inventory} usage={usage} />
+      </main>
+    );
+  }
+  const low = inventory.resources.filter(
+    (r) =>
+      r.kind === "material" &&
+      r.received - (usage.get(r.id) ?? 0) <= r.threshold,
+  );
+  const available = inventory.resources.filter(
+    (r) => r.kind === "printer" && r.state === "Свободен",
+  );
+  const visible =
+    section === "orders"
+      ? orders
+      : orders
+          .filter(
+            ({ record }) =>
+              record.stage !== "Выдана" && record.stage !== "Отменена",
+          )
+          .slice(0, 5);
   const totals = orders.reduce(
     (sum, { record }) => {
       const { paid, costs } = finances(record);
@@ -32,54 +69,87 @@ export async function Workshop() {
   return (
     <>
       <main className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-16 md:px-8">
-        <div className="rounded-3xl bg-[#294738] p-6 text-[#fcfbf7] md:p-9">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="font-serif text-4xl">Мастерская</h1>
-            <span className="text-sm">
-              За всё время · {orders.length} заявок
-            </span>
-          </div>
-          <dl className="mt-8 grid gap-5 sm:grid-cols-3">
-            {[
-              ["Получено", rubles(totals.paid)],
-              ["Затраты", rubles(totals.costs)],
-              ["Остаток", rubles(totals.paid - totals.costs)],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-sm text-[#dde6db]">{label}</dt>
-                <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
+        {section === "overview" && (
+          <>
+            <div className="rounded-3xl bg-[#294738] p-6 text-[#fcfbf7] md:p-9">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="font-serif text-4xl">Мастерская</h1>
+                <span className="text-sm">
+                  За всё время · {orders.length} заявок
+                </span>
               </div>
-            ))}
-          </dl>
-          <p className="mt-6 border-t border-white/20 pt-4 text-sm">
-            Пластик: {totals.grams} г · Печать:{" "}
-            {Math.floor(totals.minutes / 60)} ч {totals.minutes % 60} мин ·
-            Открыто: {totals.active}
-          </p>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Остаток — полученные оплаты за вычетом внесённых затрат, включая
-          отменённые заказы. Укажите расходы на упаковку, доставку и налоги в
-          прочих затратах. Суммы вводятся за весь заказ.
-        </p>
-        {skipped > 0 && (
-          <p role="alert">
-            Не удалось прочитать заявок: {skipped}. Итоги неполные.
-          </p>
+              <dl className="mt-8 grid gap-5 sm:grid-cols-3">
+                {[
+                  ["Получено", rubles(totals.paid)],
+                  ["Затраты", rubles(totals.costs)],
+                  ["Остаток", rubles(totals.paid - totals.costs)],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-sm text-[#dde6db]">{label}</dt>
+                    <dd className="text-2xl font-semibold tabular-nums">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-6 border-t border-white/20 pt-4 text-sm">
+                Пластик: {totals.grams} г · Печать:{" "}
+                {Math.floor(totals.minutes / 60)} ч {totals.minutes % 60} мин ·
+                Открыто: {totals.active}
+              </p>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Остаток — полученные оплаты за вычетом внесённых затрат, включая
+              отменённые заказы. Укажите расходы на упаковку, доставку и налоги
+              в прочих затратах. Суммы вводятся за весь заказ.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <a
+                href="/?section=material"
+                className="rounded-2xl border bg-card p-5 hover:border-primary"
+              >
+                <strong>Пополнить запас · {low.length}</strong>
+                <p className="mt-1 truncate text-sm text-muted-foreground">
+                  {low.map((r) => r.name).join(", ") ||
+                    "Открыть склад пластика"}
+                </p>
+              </a>
+              <a
+                href="/?section=printer"
+                className="rounded-2xl border bg-card p-5 hover:border-primary"
+              >
+                <strong>Свободно принтеров · {available.length}</strong>
+                <p className="mt-1 truncate text-sm text-muted-foreground">
+                  {available.map((r) => r.name).join(", ") ||
+                    "Открыть список оборудования"}
+                </p>
+              </a>
+            </div>
+          </>
         )}
+        {warning}
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Заявки</h2>
-          <a href="/" className="text-sm underline underline-offset-4">
-            Обновить
+          <h2 className="text-xl font-semibold">
+            {section === "orders" ? "Все заказы" : "Последние открытые"}
+          </h2>
+          <a
+            href="/?section=orders"
+            className="text-sm underline underline-offset-4"
+          >
+            {section === "orders"
+              ? "Обновить"
+              : `Все заказы (${orders.length})`}
           </a>
         </div>
-        {!orders.length && !skipped && (
+        {!visible.length && !skipped && (
           <p className="rounded-2xl border border-dashed p-8 text-center">
-            Здесь появятся заказы с витрины и индивидуальные заявки.
+            {orders.length
+              ? "Нет открытых заявок."
+              : "Здесь появятся заказы с витрины и индивидуальные заявки."}
           </p>
         )}
         <div className="space-y-3">
-          {orders.map((order) => (
+          {visible.map((order) => (
             <details key={order.id} className="rounded-2xl border bg-card">
               <summary className="cursor-pointer p-4">
                 <span className="break-words font-semibold">{order.name}</span>{" "}
@@ -125,6 +195,7 @@ export async function Workshop() {
                   id={order.id}
                   version={order.version}
                   record={order.record}
+                  resources={inventory.resources}
                 />
               </div>
             </details>
