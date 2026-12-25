@@ -1,4 +1,9 @@
+import { publishedCatalog } from "@acme/catalog/store";
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { orders } from "~/orders-directory";
+import { CatalogContext } from "./catalog-context";
 import "./styles.css";
 
 const title = "StarivaPrint — мастерская 3D-печати";
@@ -20,10 +25,22 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://starivaprint.ru"),
   icons: { icon: "/mark.svg" },
 };
+async function CatalogProvider({ children }: { children: React.ReactNode }) {
+  await connection();
+  return (
+    <CatalogContext value={await publishedCatalog(orders())}>
+      {children}
+    </CatalogContext>
+  );
+}
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru">
-      <body>{children}</body>
+      <body>
+        <Suspense fallback={<p className="wrap">Загружаем каталог…</p>}>
+          <CatalogProvider>{children}</CatalogProvider>
+        </Suspense>
+      </body>
     </html>
   );
 }

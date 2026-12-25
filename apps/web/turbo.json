@@ -4,20 +4,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/configurator/src/**",
-        "$TURBO_ROOT$/apps/configurator/public/**",
-        "$TURBO_ROOT$/apps/configurator/package.json",
-        "$TURBO_ROOT$/apps/configurator/tsconfig.json",
-        "$TURBO_ROOT$/apps/configurator/widget.mjs"
-      ],
-      "outputs": [
-        ".next/**",
-        "!.next/cache/**",
-        "next-env.d.ts",
-        "public/print-widget/**"
-      ]
+      "outputs": [".next/**", "!.next/cache/**", "next-env.d.ts"]
     },
     "dev": {
       "persistent": true

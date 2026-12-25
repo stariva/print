@@ -49,7 +49,7 @@ body {
   outline-offset: 3px;
   box-shadow: 0 0 0 3px white;
 }
-body:has(dialog[open], .full) {
+body:has(dialog[open], .full, .design-editor [data-zoomed]) {
   overflow: hidden;
 }
 button,
@@ -572,6 +572,10 @@ h3 {
 .catalog-head h2 {
   margin: 0;
 }
+.catalog-head .filters {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 .filters button {
   border-radius: 30px;
   padding: 10px 19px;
@@ -1006,8 +1010,7 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
-print-designer {
-  display: block;
+.design-editor {
   min-height: 500px;
 }
 
@@ -1467,7 +1470,7 @@ print-designer {
 }
 .product .swatches {
   gap: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   margin: 0 0 0 -7px;
 }
 .product .swatches button {
@@ -1492,8 +1495,28 @@ print-designer {
 .product .swatches svg {
   display: none;
 }
+.catalog-size {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.catalog-size select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  padding: 6px;
+  border-radius: 8px;
+}
+.catalog-before {
+  display: block;
+  color: var(--muted-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
 .product-buy {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   margin-top: 12px;

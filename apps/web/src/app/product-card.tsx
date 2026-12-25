@@ -1,3 +1,4 @@
+import type { Listing } from "@acme/catalog";
 import {
   ArrowUpRight,
   Heart,
@@ -7,15 +8,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Quantity, Swatches } from "./designer";
-import { ProductPhoto, variants } from "./product-photo";
-import { colors, cost, type Item, money, products } from "./products";
+import { ProductPhoto } from "./product-photo";
+import { catalogDesign, colors, cost, type Item, money } from "./products";
 
-const descriptions = [
-  "Бирка с рельефной надписью и сердечком для вязаных сумок, шарфов и пледов. Пришейте её через два отверстия по краям.",
-  "Объёмная снежинка с петелькой для подвешивания. Украсьте ёлку, праздничный венок или подарочную упаковку.",
-  "Табличка на ножке с названием растения и рельефными листочками. Вставьте её в землю рядом с мятой на грядке или в горшке.",
-  "Ваза с рельефными спиральными гранями. Подойдёт для сухоцветов и декоративных веточек.",
-];
 function normalize(value: string) {
   return value
     .toLowerCase()
@@ -23,18 +18,14 @@ function normalize(value: string) {
     .replace(/[^а-яa-z0-9]+/g, " ")
     .trim();
 }
-export function matchesProduct(id: number, query: string) {
+export function matchesProduct(entry: Listing, query: string) {
   const words = normalize(
     [
-      products[id],
-      descriptions[id],
-      [
-        "3D-бирки бирка рукоделие",
-        "новый год новогодние украшения елка",
-        "сад огород для сада растения",
-        "для дома и подарков",
-      ][id],
-      ...(variants[id] ?? []).map((n) => colors[n]),
+      entry.name,
+      entry.description,
+      entry.category,
+      ...entry.sizes,
+      ...entry.colors.map((n) => colors[n]),
     ].join(" "),
   );
   return normalize(query)
@@ -43,6 +34,7 @@ export function matchesProduct(id: number, query: string) {
 }
 
 type Props = {
+  entry: Listing;
   id: number;
   selected: number;
   favorite: boolean;
@@ -54,6 +46,7 @@ type Props = {
   onAdd: (item: Item) => void;
 };
 export function Product({
+  entry,
   id,
   selected,
   favorite,
@@ -65,13 +58,12 @@ export function Product({
   onAdd,
 }: Props) {
   const [qty, setQty] = useState(1);
-  const item = { id, color: selected, qty: expanded ? qty : 1 };
-  const options = variants[id];
-  const name = products[id];
-  if (!name || !options || options[0] === undefined) return null;
-
-  const personal = id === 0 || id === 2;
-  const image = <ProductPhoto id={id} color={selected} />;
+  const [size, setSize] = useState(entry.sizes[0]);
+  const item = { id, color: selected, qty: expanded ? qty : 1, size };
+  const options = entry.colors;
+  const name = entry.name;
+  const personal = !entry.photo && !!catalogDesign(id, selected);
+  const image = <ProductPhoto entry={entry} id={id} color={selected} />;
   return (
     <article className={expanded ? "product expanded" : "product"}>
       <div className="picture">
@@ -94,9 +86,9 @@ export function Product({
               <PencilLine />
               Свой текст
             </button>
-          ) : (
-            <span className="badge">{id === 1 ? "Новинка" : "Хит"}</span>
-          ))}
+          ) : entry.discount > 0 ? (
+            <span className="badge">−{entry.discount}%</span>
+          ) : null)}
         <button
           className="favorite"
           type="button"
@@ -117,7 +109,20 @@ export function Product({
             </button>
           )}
         </h3>
-        {expanded && <p>{descriptions[id]}</p>}
+        {expanded && <p>{entry.description}</p>}
+        {entry.sizes.length > 0 && (
+          <label className="catalog-size">
+            Размер
+            <select
+              value={size}
+              onChange={(event) => setSize(event.target.value)}
+            >
+              {entry.sizes.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="product-colors">
           <Swatches value={selected} list={options} set={onColor} />
           <span aria-live="polite">{colors[selected]}</span>
@@ -130,11 +135,18 @@ export function Product({
         {expanded && (
           <div className="product-quantity between">
             <Quantity qty={qty} set={setQty} />
-            <small>{money(cost({ ...item, qty: 1 }))} / шт.</small>
+            <small>{money(cost({ ...item, qty: 1 }, entry))} / шт.</small>
           </div>
         )}
         <div className="product-buy">
-          <strong aria-live="polite">{money(cost(item))}</strong>
+          <strong aria-live="polite">
+            {entry.discount > 0 && (
+              <s className="catalog-before">
+                {money((entry.price * item.qty) / 100)}
+              </s>
+            )}
+            {money(cost(item, entry))}
+          </strong>
           <button type="button" className="primary" onClick={() => onAdd(item)}>
             <ShoppingBag />В корзину
           </button>

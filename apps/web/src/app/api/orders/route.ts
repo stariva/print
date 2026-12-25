@@ -8,10 +8,20 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import type { Catalog } from "@acme/catalog";
+import { publishedCatalog } from "@acme/catalog/store";
 import { z } from "zod";
-import { env } from "~/env";
-import { notifyOrder } from "../../../../../configurator/src/services/notify";
-import { details, item, money, subtotal, title, total } from "../../products";
+import { orders } from "~/orders-directory";
+import {
+  canOrder,
+  details,
+  item,
+  money,
+  subtotal,
+  title,
+  total,
+} from "../../products";
+import { notifyOrder } from "./notify";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -25,15 +35,22 @@ const schema = z.object({
     .optional(),
 });
 
-const storedSchema = schema.extend({ items: z.array(item).optional() });
+const storedSchema = schema.extend({
+  items: z
+    .array(
+      z.object({
+        title: z.string(),
+        details: z.string(),
+        subtotal: z.number(),
+        qty: z.number(),
+        custom: z.object({ png: z.string() }).optional(),
+      }),
+    )
+    .optional(),
+  total: z.number().optional(),
+});
 const orderId = z.uuidv4();
 const invalid = () => new Response(null, { status: 400 });
-function orders() {
-  if (!env.ORDERS_DIR) return path.join(process.cwd(), ".orders");
-  if (!path.isAbsolute(env.ORDERS_DIR))
-    throw new Error("Expected absolute ORDERS_DIR");
-  return env.ORDERS_DIR;
-}
 const hasCode = (error: unknown, code: string) =>
   error instanceof Error && "code" in error && error.code === code;
 
@@ -52,6 +69,7 @@ async function saveOrder(
   id: string,
   data: z.output<typeof schema>,
   file: FormDataEntryValue | null,
+  catalog: Catalog,
 ) {
   await mkdir(orders(), { recursive: true });
   const staging = await mkdtemp(path.join(orders(), ".pending-"));
@@ -74,11 +92,11 @@ async function saveOrder(
           attachment,
           items: data.items?.map((i, n, items) => ({
             ...i,
-            title: title(i),
+            title: title(i, catalog),
             details: details(i),
-            subtotal: subtotal(items, n),
+            subtotal: subtotal(items, n, catalog),
           })),
-          total: data.items ? total(data.items) : undefined,
+          total: data.items ? total(data.items, catalog) : undefined,
         },
         null,
         2,
@@ -131,13 +149,13 @@ async function notifySavedOrder(
         n +
         1 +
         ". " +
-        title(i) +
+        i.title +
         " · " +
-        details(i) +
+        i.details +
         "\n" +
         i.qty +
         " шт. · " +
-        money(subtotal(items, n)),
+        money(i.subtotal),
     );
     let outcome: { notification: "sent" | "demo" | "failed"; demo?: string };
     try {
@@ -145,7 +163,7 @@ async function notifySavedOrder(
         shortId,
         header,
         cards,
-        "Итого " + money(total(items)),
+        "Итого " + money(data.total!),
         items.map((i) => ({ png: i.custom?.png })),
       );
       outcome = {
@@ -189,8 +207,10 @@ export async function POST(req: Request) {
 
   let data: z.output<typeof schema>;
   let file: FormDataEntryValue | null;
+  let revision: FormDataEntryValue | null;
   try {
     const form = await req.formData();
+    revision = form.get("catalogVersion");
     data = schema.parse(Object.fromEntries(form));
     file = form.get("file");
     if (!data.items && data.note.length < 2) return invalid();
@@ -206,7 +226,19 @@ export async function POST(req: Request) {
     return invalid();
   }
   try {
-    await saveOrder(dir, id, data, file);
+    const catalog = await publishedCatalog(orders());
+    if (
+      data.items?.some(
+        (line) =>
+          !line.custom &&
+          !line.design &&
+          (String(catalog.version) !== (revision ?? "0") ||
+            !canOrder(catalog, line)),
+      )
+    ) {
+      return Response.json({ error: "catalog_changed" }, { status: 409 });
+    }
+    await saveOrder(dir, id, data, file, catalog);
     existing = await readOrder(dir);
   } catch {
     return saveFailed();

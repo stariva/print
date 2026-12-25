@@ -1,8 +1,9 @@
+import type { Listing } from "@acme/catalog";
 import { useLayoutEffect, useRef } from "react";
-import { catalogPresets, colors, palette, products } from "./products";
+import { catalogPresets, colors, palette } from "./products";
 
 // First swatch is the photographed finish. Paths use the 615 × 615 photo coordinates.
-export const variants = [
+const variants = [
   catalogPresets[0].colors,
   [1, 8, 9],
   catalogPresets[2].colors,
@@ -88,17 +89,19 @@ function finish(image: HTMLImageElement, id: number, color: number) {
 }
 
 export function ProductPhoto({
+  entry,
   id,
   color,
   thumbnail = false,
 }: {
+  entry: Listing;
   id: number;
   color: number;
   thumbnail?: boolean;
 }) {
   const photo = useRef<HTMLImageElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
-  const showFinish = variants[id]?.[0] !== color;
+  const showFinish = !entry.photo && variants[id]?.[0] !== color;
   useLayoutEffect(() => {
     const source = photo.current;
     const canvas = overlay.current;
@@ -119,8 +122,8 @@ export function ProductPhoto({
       <img
         key={id}
         ref={photo}
-        src={`/${id}.webp`}
-        alt={thumbnail ? "" : `${products[id]} · ${colors[color]}`}
+        src={entry.photo ? `/api/catalog/${entry.photo}` : `/${id}.webp`}
+        alt={thumbnail ? "" : `${entry.name} · ${colors[color]}`}
         loading="lazy"
       />
       {showFinish && (

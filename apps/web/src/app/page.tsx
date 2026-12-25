@@ -1,4 +1,5 @@
 "use client";
+import { categories } from "@acme/catalog";
 import {
   ArrowRight,
   Check,
@@ -17,32 +18,36 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
-import Script from "next/script";
+import dynamic from "next/dynamic";
 import {
-  createElement,
   type FormEvent,
   type ReactNode,
   useEffect,
   useRef,
   useState,
 } from "react";
+import { useCatalog } from "./catalog-context";
 import { Quantity } from "./designer";
 import { matchesProduct, Product } from "./product-card";
-import { ProductPhoto, variants } from "./product-photo";
+import { ProductPhoto } from "./product-photo";
 import {
+  canOrder,
   cartSummary,
   catalogDesign,
-  cats,
   details,
   type Item,
   item,
   minimum,
   money,
-  products,
   subtotal,
   title,
 } from "./products";
 import { StorefrontHero } from "./storefront-hero";
+
+const Configurator = dynamic(
+  () => import("~/features/configurator/configurator"),
+  { ssr: false },
+);
 
 const links = [
   "Конфигуратор",
@@ -93,6 +98,7 @@ function Form({
   children?: ReactNode;
   done: (receipt: Receipt, submitted?: Item[]) => void;
 }) {
+  const catalog = useCatalog();
   const [busy, set] = useState(false),
     [error, fail] = useState("");
   const [delivery, choose] = useState("СДЭК");
@@ -116,7 +122,10 @@ function Form({
     if (attempt.current?.items !== items) attempt.current = null;
     if (!attempt.current) {
       const body = new FormData(form);
-      if (items) body.set("items", JSON.stringify(items));
+      if (items) {
+        body.set("items", JSON.stringify(items));
+        body.set("catalogVersion", String(catalog.version));
+      }
       attempt.current = { id: crypto.randomUUID(), body, items };
     }
     const submitted = attempt.current;
@@ -129,6 +138,13 @@ function Form({
         body: submitted.body,
       });
       if (!r.ok) {
+        if (r.status === 409) {
+          attempt.current = null;
+          fail(
+            "Каталог изменился. Обновите страницу и проверьте товары и цены перед оформлением.",
+          );
+          return;
+        }
         if (
           r.status === 400 ||
           (await r.json().catch(() => null))?.error === "save_failed"
@@ -162,7 +178,7 @@ function Form({
   if (items) {
     const pickup = delivery === "Самовывоз";
     const count = items.reduce((sum, i) => sum + i.qty, 0);
-    const { savings, total } = cartSummary(items);
+    const { savings, total } = cartSummary(items, catalog);
     return (
       <form className="checkout" onSubmit={submit} onInput={edit}>
         <div className="checkout-scroll">
@@ -231,7 +247,7 @@ function Form({
           <div aria-live="polite" aria-atomic="true">
             {savings > 0 && (
               <div className="between checkout-savings">
-                <span>Скидка за тираж</span>
+                <span>Скидки</span>
                 <span>−{money(savings)}</span>
               </div>
             )}
@@ -302,13 +318,26 @@ function Form({
   );
 }
 export default function Home() {
+  const catalog = useCatalog();
+  const cats = [
+    "Все",
+    ...new Set([
+      ...categories,
+      ...catalog.entries.flatMap((entry) => (entry ? [entry.category] : [])),
+    ]),
+  ];
+  const [cartChanged, setCartChanged] = useState(false);
+  const [customization, customize] =
+    useState<ReturnType<typeof catalogDesign>>();
   const [cart, save] = useState<Item[]>([]),
     [fav, like] = useState<number[]>([]),
     [cat, filter] = useState(0),
     [modal, open] = useState(""),
     [view, setView] = useState({ id: 0, back: "" }),
     [query, search] = useState(""),
-    [selected, color] = useState(variants.map((v) => v[0]!)),
+    [selected, color] = useState(
+      catalog.entries.map((entry) => entry?.colors[0] ?? 0),
+    ),
     [ready, start] = useState(false),
     [storageError, setStorageError] = useState(false),
     [order, setReceipt] = useState<Receipt>(),
@@ -335,20 +364,40 @@ export default function Home() {
   useEffect(() => {
     try {
       const data = JSON.parse(localStorage.stariva || "{}");
-      save((data.cart || []).filter((v: unknown) => item.safeParse(v).success));
-      like(data.fav || []);
+      const saved: unknown[] = Array.isArray(data.cart) ? data.cart : [];
+      const lines = saved.flatMap((value) => {
+        const parsed = item.safeParse(value);
+        return parsed.success && canOrder(catalog, parsed.data)
+          ? [parsed.data]
+          : [];
+      });
+      save(lines);
+      setCartChanged(
+        lines.length !== saved.length ||
+          (lines.some((line) => !line.custom && !line.design) &&
+            (data.catalogVersion ?? 0) !== catalog.version),
+      );
+      like(
+        (data.fav || []).filter(
+          (id: number) => Number.isInteger(id) && catalog.entries[id],
+        ),
+      );
     } catch {}
     start(true);
-  }, []);
+  }, [catalog]);
   useEffect(() => {
     if (ready)
       try {
-        localStorage.stariva = JSON.stringify({ cart, fav });
+        localStorage.stariva = JSON.stringify({
+          cart,
+          fav,
+          catalogVersion: catalog.version,
+        });
         setStorageError(false);
       } catch {
         setStorageError(true);
       }
-  }, [ready, cart, fav]);
+  }, [ready, cart, fav, catalog.version]);
   useEffect(() => {
     if (modal) {
       dialog.current?.showModal();
@@ -366,6 +415,7 @@ export default function Home() {
         JSON.stringify(x.custom && { ...x.custom, png: undefined }) ===
           JSON.stringify(i.custom && { ...i.custom, png: undefined }) &&
         x.color === i.color &&
+        x.size === i.size &&
         JSON.stringify(x.design) === JSON.stringify(i.design) &&
         x.qty + i.qty <= 999,
     );
@@ -399,8 +449,11 @@ export default function Home() {
     open("Об изделии");
   }
   function product(id: number, expanded: boolean) {
+    const entry = catalog.entries[id];
+    if (!entry) return null;
     return (
       <Product
+        entry={entry}
         key={`${id}-${expanded}`}
         id={id}
         expanded={expanded}
@@ -414,16 +467,11 @@ export default function Home() {
         }
         onAdd={add}
         onView={() => viewProduct(id)}
-        onCustomize={async () => {
+        onCustomize={() => {
           const design = catalogDesign(id, selected[id]!);
           if (!design) return;
           navigate(0);
-          await customElements.whenDefined("print-designer");
-          document
-            .querySelector<
-              HTMLElement & { customize: (value: typeof design) => void }
-            >("print-designer")
-            ?.customize(design);
+          customize(design);
         }}
       />
     );
@@ -433,9 +481,11 @@ export default function Home() {
       return (
         <div className="no-results">
           <p>
-            {modal === "Поиск"
-              ? "По вашему запросу ничего не найдено"
-              : "В избранном пока пусто"}
+            {catalog
+              ? "В этой категории пока нет товаров"
+              : modal === "Поиск"
+                ? "По вашему запросу ничего не найдено"
+                : "В избранном пока пусто"}
           </p>
           {modal === "Поиск" ? (
             <button
@@ -492,7 +542,7 @@ export default function Home() {
       setRetrying(false);
     }
   }
-  const ids = products.map((_, n) => n);
+  const ids = catalog.entries.flatMap((entry, id) => (entry ? [id] : []));
   return (
     <>
       <header id="top">
@@ -531,7 +581,6 @@ export default function Home() {
       </header>
       <main>
         <StorefrontHero
-          selected={selected}
           viewProduct={viewProduct}
           onDesign={() => navigate(0)}
           onCatalog={() => navigate(1)}
@@ -547,13 +596,15 @@ export default function Home() {
                   aria-pressed={cat === n}
                   onClick={() => filter(n)}
                 >
-                  {["Все", "3D-бирки", "Новый год", "Сад", "Дом"][n]}
+                  {c}
                 </button>
               ))}
             </div>
           </div>
           {cards(
-            ids.filter((n) => !cat || cat === n + 1),
+            ids.filter(
+              (n) => !cat || catalog.entries[n]?.category === cats[cat],
+            ),
             true,
           )}
         </section>
@@ -563,23 +614,14 @@ export default function Home() {
               <Sparkles />
               Онлайн-конфигуратор
             </h2>
-            <Script
-              src="/print-widget/widget.js"
-              crossOrigin="anonymous"
-              type="module"
-              strategy="afterInteractive"
-            />
-            {createElement("print-designer", {
-              ref: (el: HTMLElement | null) => {
-                if (!el) return;
-                function receive(event: Event) {
-                  const { q, ...custom } = (event as CustomEvent).detail;
+            <div className="design-editor">
+              <Configurator
+                customization={customization}
+                onAdd={({ q, ...custom }) => {
                   add(item.parse({ id: custom.cat, color: 0, qty: q, custom }));
-                }
-                el.addEventListener("print-add", receive);
-                return () => el.removeEventListener("print-add", receive);
-              },
-            })}
+                }}
+              />
+            </div>
           </div>
         </section>
 
@@ -705,10 +747,18 @@ export default function Home() {
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
-              {cards(ids.filter((id) => matchesProduct(id, query)))}
+              {cards(
+                ids.filter((id) => matchesProduct(catalog.entries[id]!, query)),
+              )}
             </>
           )}
           {modal === "Избранное" && cards(fav)}
+          {modal === "Корзина" && cartChanged && (
+            <p role="status">
+              Каталог обновлён. Недоступные варианты убраны, проверьте состав и
+              цены.
+            </p>
+          )}
           {(cart.length > 0 || removed) && (
             <div
               hidden={modal !== "Корзина" || !cart.length}
@@ -735,10 +785,15 @@ export default function Home() {
                         alt=""
                       />
                     ) : (
-                      <ProductPhoto thumbnail id={i.id} color={i.color} />
+                      <ProductPhoto
+                        thumbnail
+                        id={i.id}
+                        entry={catalog.entries[i.id]!}
+                        color={i.color}
+                      />
                     )}
                     <div className="line-info">
-                      <strong>{title(i)}</strong>
+                      <strong>{title(i, catalog)}</strong>
                       {i.custom ? (
                         <details>
                           <summary>Параметры изделия</summary>
@@ -751,7 +806,7 @@ export default function Home() {
                     <button
                       type="button"
                       className="remove-line"
-                      aria-label={`Удалить ${title(i)}`}
+                      aria-label={`Удалить ${title(i, catalog)}`}
                       onClick={() => {
                         remember({ line: i, index: n });
                         save(cart.filter((_, j) => j !== n));
@@ -770,7 +825,7 @@ export default function Home() {
                             );
                         }}
                       />
-                      <strong>{money(subtotal(cart, n))}</strong>
+                      <strong>{money(subtotal(cart, n, catalog))}</strong>
                     </div>
                   </div>
                 ))}

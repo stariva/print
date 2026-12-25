@@ -1,8 +1,11 @@
+import { readCatalog } from "@acme/catalog/store";
 import { Suspense } from "react";
 import { getOwner } from "~/auth";
 import { env } from "~/env";
+import { CatalogEditor } from "./catalog-editor";
 import { Login, Logout } from "./login";
 import { Workshop } from "./workshop";
+import { directory } from "./workshop-store";
 
 function Brand() {
   return (
@@ -58,6 +61,7 @@ function Cover() {
 const sections = [
   ["overview", "Обзор"],
   ["orders", "Заказы"],
+  ["catalog", "Каталог"],
   ["queue", "Производство"],
   ["clients", "Клиенты"],
   ["finance", "Финансы"],
@@ -68,6 +72,7 @@ type PageProps = {
   searchParams: Promise<{
     section?: string | string[];
     order?: string | string[];
+    price?: string | string[];
   }>;
 };
 
@@ -92,7 +97,13 @@ async function Panel({ searchParams }: PageProps) {
         </div>
       </main>
     );
-  const { section: requested, order } = await searchParams;
+  const { section: requested, order, price } = await searchParams;
+  const suggestion =
+    typeof price === "string" &&
+    /^[1-9]\d{0,8}$/.test(price) &&
+    Number(price) <= 100000000
+      ? Number(price)
+      : undefined;
   const active = sections.find(([key]) => key === requested)?.[0] ?? "overview";
   return (
     <>
@@ -118,10 +129,17 @@ async function Panel({ searchParams }: PageProps) {
           </a>
         ))}
       </nav>
-      <Workshop
-        section={active}
-        orderKey={typeof order === "string" ? order : undefined}
-      />
+      {active === "catalog" ? (
+        <CatalogEditor
+          catalog={await readCatalog(directory())}
+          suggestion={suggestion}
+        />
+      ) : (
+        <Workshop
+          section={active}
+          orderKey={typeof order === "string" ? order : undefined}
+        />
+      )}
     </>
   );
 }

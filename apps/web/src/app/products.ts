@@ -1,3 +1,10 @@
+import {
+  available,
+  type Catalog,
+  colors,
+  type Listing,
+  unitPrice,
+} from "@acme/catalog";
 import { z } from "zod";
 import {
   catalogDesign,
@@ -10,20 +17,7 @@ import {
   money,
   price,
   palette as shades,
-} from "../../../configurator/src/config/pricingConfig";
-export const cats = [
-  "Все товары",
-  "3D-бирки",
-  "Новогодние украшения",
-  "Сад и огород",
-  "Для дома и подарков",
-];
-export const products = [
-  "Бирка «" + catalogPresets[0].text + "»",
-  "Подвеска «Снежинка»",
-  "Табличка «" + catalogPresets[2].text + "»",
-  "Ваза «Спираль»",
-];
+} from "~/features/configurator/pricing";
 export const types = [
   "3D-бирка для рукоделия",
   "Табличка для растений",
@@ -39,18 +33,7 @@ export const shapes = [
   "Звёздочка",
 ];
 export const fonts = ["Классический", "Современный", "Курсив"];
-export const colors = [
-  "Шалфей",
-  "Молочный",
-  "Терракота",
-  "Карамель",
-  "Пудра",
-  "Лаванда",
-  "Небо",
-  "Графит",
-  "Золотой блеск",
-  "Серебряный блеск",
-];
+export { colors };
 export const palette = [
   "#829479",
   "#fff9ec",
@@ -91,7 +74,8 @@ const configured = z.object({
 });
 export const item = z
   .object({
-    id: index(products.length),
+    id: z.number().int().nonnegative(),
+    size: z.string().min(1).max(30).optional(),
     color: index(colors.length),
     qty: z.number().int().min(1).max(999),
     custom: configured.optional(),
@@ -107,11 +91,12 @@ export const item = z
   })
   .refine((i) => {
     const d = i.custom;
-    if (!d) return true;
+    if (!d) return !i.design || (i.id < types.length && !i.size);
     const p = custom[d.cat]!,
       limit = p.limits[d.size]!;
     return (
       !i.design &&
+      !i.size &&
       i.id === d.cat &&
       i.qty >= p.min &&
       d.text.length <= limit &&
@@ -129,19 +114,23 @@ export const item = z
     );
   });
 export type Item = z.infer<typeof item>;
+export function canOrder(catalog: Catalog, i: Item) {
+  return Boolean(i.custom || i.design || available(catalog, i));
+}
 export function minimum(i: Item) {
   return i.custom ? custom[i.custom.cat]!.min : 1;
 }
-export function title(i: Item) {
+export function title(i: Item, catalog: Catalog) {
   if (i.custom) return custom[i.custom.cat]!.name + " «" + i.custom.text + "»";
   const d = i.design;
-  return d ? types[i.id] + " «" + d.label + "»" : products[i.id];
+  return d ? types[i.id] + " «" + d.label + "»" : catalog.entries[i.id]?.name;
 }
 export function details(i: Item) {
   if (i.custom) return describe({ ...i.custom, q: i.qty });
   const d = i.design;
   return [
     colors[i.color],
+    ...(i.size ? [i.size] : []),
     ...(d
       ? [shapes[d.shape], fonts[d.font], colors[d.ink], sizes[d.size] + " мм"]
       : []),
@@ -150,7 +139,7 @@ export function details(i: Item) {
 export function discount(i: Item) {
   return !i.design ? 0 : i.qty >= 50 ? 20 : i.qty >= 10 ? 10 : 0;
 }
-function quote(i: Item, previous: Item[]) {
+function quote(i: Item, previous: Item[], entry?: Listing | null) {
   if (i.custom) {
     const d = i.custom;
     const duplicate =
@@ -158,31 +147,38 @@ function quote(i: Item, previous: Item[]) {
       previous.some((x) => x.custom?.cat === d.cat && x.custom.gift);
     return price({ ...d, q: i.qty, gift: d.gift && !duplicate });
   }
-  const base = i.design
-    ? [90, 150, 240, 180][i.id]! + i.design.size * 40
-    : [110, 290, 190, 990][i.id]!;
+  if (!i.design) {
+    if (!entry?.published) throw new Error("Unavailable product");
+    const unit = unitPrice(entry);
+    return {
+      total: (unit * i.qty) / 100,
+      savings: ((entry.price - unit) * i.qty) / 100,
+    };
+  }
+  const base = [90, 150, 240, 180][i.id]! + i.design.size * 40;
   const total = Math.round((base * i.qty * (100 - discount(i))) / 100);
   return { total, savings: base * i.qty - total };
 }
 
-export function cost(i: Item, previous: Item[] = []) {
-  return quote(i, previous).total;
+export function cost(i: Item, entry?: Listing) {
+  return quote(i, [], entry).total;
 }
 
-export function subtotal(items: Item[], n: number) {
-  return cost(items[n]!, items.slice(0, n));
+export function subtotal(items: Item[], n: number, catalog: Catalog) {
+  const line = items[n]!;
+  return quote(line, items.slice(0, n), catalog.entries[line.id]).total;
 }
-export function cartSummary(items: Item[]) {
+export function cartSummary(items: Item[], catalog: Catalog) {
   let totalCents = 0;
   let savedCents = 0;
   for (const [index, item] of items.entries()) {
-    const line = quote(item, items.slice(0, index));
+    const line = quote(item, items.slice(0, index), catalog.entries[item.id]);
     totalCents += Math.round(line.total * 100);
     savedCents += Math.round(line.savings * 100);
   }
   return { total: totalCents / 100, savings: savedCents / 100 };
 }
 
-export function total(items: Item[]) {
-  return cartSummary(items).total;
+export function total(items: Item[], catalog: Catalog) {
+  return cartSummary(items, catalog).total;
 }

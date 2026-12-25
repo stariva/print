@@ -8,7 +8,8 @@ const config: NextConfig = {
   devIndicators: false,
   output: "standalone",
   outputFileTracingExcludes: { "/*": ["../web/.orders/**/*"] },
-  transpilePackages: ["@acme/auth", "@acme/jobs"],
+  transpilePackages: ["@acme/auth", "@acme/catalog", "@acme/jobs"],
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
     return [
       {

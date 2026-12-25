@@ -1,3 +1,4 @@
+import { unitPrice } from "@acme/catalog";
 import {
   ArrowRight,
   ChevronLeft,
@@ -6,7 +7,8 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { cost, money, products } from "./products";
+import { useCatalog } from "./catalog-context";
+import { money } from "./products";
 
 const slides = [
   { src: "/hero.webp", alt: "Фактурные бирки и снежинка", ids: [0, 1] },
@@ -16,16 +18,15 @@ const slides = [
 ];
 
 export function StorefrontHero({
-  selected,
   viewProduct,
   onDesign,
   onCatalog,
 }: {
-  selected: number[];
   viewProduct: (id: number) => void;
   onDesign: () => void;
   onCatalog: () => void;
 }) {
+  const { entries } = useCatalog();
   const [slide, show] = useState(0);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const active = slides[slide] ?? slides[0]!;
@@ -121,21 +122,24 @@ export function StorefrontHero({
           fetchPriority="high"
           alt={active.alt}
         />
-        {active.ids.map((id) => (
-          <button
-            type="button"
-            key={id}
-            className={`pin pin-${id}`}
-            aria-label={products[id]}
-            onClick={() => viewProduct(id)}
-          >
-            <Plus />
-            <span>
-              {products[id]} ·{" "}
-              {money(cost({ id, color: selected[id] ?? 0, qty: 1 }))}
-            </span>
-          </button>
-        ))}
+        {active.ids.map(
+          (id) =>
+            entries[id] &&
+            !entries[id].photo && (
+              <button
+                type="button"
+                key={id}
+                className={`pin pin-${id}`}
+                aria-label={entries[id].name}
+                onClick={() => viewProduct(id)}
+              >
+                <Plus />
+                <span>
+                  {entries[id].name} · {money(unitPrice(entries[id]) / 100)}
+                </span>
+              </button>
+            ),
+        )}
         <div className="arrows">
           <button type="button" aria-label="Назад" onClick={() => move(-1)}>
             <ChevronLeft />

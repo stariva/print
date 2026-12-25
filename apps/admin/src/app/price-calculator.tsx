@@ -149,6 +149,14 @@ export function PriceCalculator({ resources }: { resources: Resource[] }) {
                 </div>
               ))}
             </dl>
+            {result.unit <= 100000000 && (
+              <a
+                className="inline-block rounded-full bg-white px-5 py-3 text-sm font-semibold text-primary"
+                href={`/?section=catalog&price=${result.unit}`}
+              >
+                Перенести цену в каталог →
+              </a>
+            )}
           </>
         )}
         <p className="text-sm text-[#dde6db]">

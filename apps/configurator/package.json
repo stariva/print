@@ -6,6 +6,7 @@
     "test": "node --test tests.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:widget": "node widget.mjs",
     "preview": "vite preview",
     "start": "node server.mjs"
   },

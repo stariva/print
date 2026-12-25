@@ -10,7 +10,7 @@ import {
 import type { Production } from "./production";
 import type { Resource } from "./resources";
 
-function directory() {
+export function directory() {
   const root = env.ORDERS_DIR ?? path.resolve(process.cwd(), "../web/.orders");
   if (!path.isAbsolute(root)) throw new Error("Expected absolute ORDERS_DIR");
   return root;
