@@ -19,6 +19,14 @@ const order = z.object({
   contact: z.string(),
   note: z.string(),
   delivery: z.string().optional(),
+  pickupPoint: z.string().optional(),
+  business: z
+    .object({
+      company: z.string(),
+      quantity: z.number().int().positive(),
+      requestedDate: z.iso.date().optional(),
+    })
+    .optional(),
   attachment: z.string().optional(),
   total: z.number().nonnegative().optional(),
   items: z
@@ -33,7 +41,7 @@ const order = z.object({
     .optional(),
 });
 
-async function readOrder(root: string, id: string) {
+export async function readOrder(root: string, id: string) {
   const dir = path.join(root, z.uuidv4().parse(id));
   const data = order.parse(
     JSON.parse(await readFile(path.join(dir, "order.json"), "utf8")),
@@ -81,6 +89,14 @@ export async function saveProduction(
 ) {
   const current = await readOrder(root, id);
   if (current.version !== version) return false;
+  const bill = current.record.invoice;
+  if (
+    bill &&
+    bill.status !== "canceled" &&
+    (record.received !== current.record.received ||
+      (record.stage === "Отменена" && bill.status !== "succeeded"))
+  )
+    return false;
   if (record.materialId || record.printerId) {
     const { resources } = await loadResources(root);
     if (
@@ -99,6 +115,19 @@ export async function saveProduction(
   return publish(
     path.join(root, id),
     `production-${version + 1}.json`,
+    production.parse({ ...record, invoice: bill }),
+  );
+}
+
+// A payment update and an order edit must compete for the same revision.
+export function savePayment(
+  root: string,
+  order: Awaited<ReturnType<typeof readOrder>>,
+  record: Production,
+) {
+  return publish(
+    path.join(root, order.id),
+    `production-${order.version + 1}.json`,
     production.parse(record),
   );
 }

@@ -160,8 +160,8 @@ export function Product({
         {expanded && (
           <small className="product-delivery">
             <Truck />
-            Доставка по России или самовывоз. Срок и стоимость согласуем до
-            оплаты.
+            Доставка только в ПВЗ Ozon. Оплата через ЮKassa после согласования
+            срока и стоимости.
           </small>
         )}
       </div>

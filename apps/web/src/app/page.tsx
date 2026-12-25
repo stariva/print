@@ -2,7 +2,6 @@
 import { categories } from "@acme/catalog";
 import {
   ArrowRight,
-  Check,
   ChevronLeft,
   CircleCheck,
   Heart,
@@ -56,6 +55,7 @@ const links = [
   "Новый год",
   "3D-бирки",
   "Доставка",
+  "Для бизнеса",
 ];
 const gallery = [
   "Бирка на вязаной сумке",
@@ -71,8 +71,8 @@ const benefits = [
   ["Ваш дизайн без переплат", "Соберите изделие без долгих согласований."],
   ["Идеальная детализация", "Аккуратная печать и приятная на ощупь фактура."],
   [
-    "Быстрая отправка по РФ",
-    "Бережно упакуем и отправим СДЭК, Почтой России, Ozon или WB.",
+    "Доставка через Ozon",
+    "Бережно упакуем и отправим в согласованный пункт выдачи Ozon.",
   ],
 ];
 function Logo() {
@@ -90,10 +90,12 @@ type Receipt = {
 };
 
 function Form({
+  business = false,
   items,
   children,
   done,
 }: {
+  business?: boolean;
   items?: Item[];
   children?: ReactNode;
   done: (receipt: Receipt, submitted?: Item[]) => void;
@@ -101,7 +103,6 @@ function Form({
   const catalog = useCatalog();
   const [busy, set] = useState(false),
     [error, fail] = useState("");
-  const [delivery, choose] = useState("СДЭК");
   const attempt = useRef<{ id: string; body: FormData; items?: Item[] }>(null);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -122,6 +123,7 @@ function Form({
     if (attempt.current?.items !== items) attempt.current = null;
     if (!attempt.current) {
       const body = new FormData(form);
+      body.set("delivery", "Ozon");
       if (items) {
         body.set("items", JSON.stringify(items));
         body.set("catalogVersion", String(catalog.version));
@@ -162,7 +164,6 @@ function Form({
       const receipt: Receipt = await r.json();
       attempt.current = null;
       form.reset();
-      choose("СДЭК");
       done(receipt, submitted.items);
     } catch {
       fail("Не удалось получить ответ. Повторите отправку той же заявки.");
@@ -176,7 +177,6 @@ function Form({
     fail("");
   }
   if (items) {
-    const pickup = delivery === "Самовывоз";
     const count = items.reduce((sum, i) => sum + i.qty, 0);
     const { savings, total } = cartSummary(items, catalog);
     return (
@@ -210,34 +210,23 @@ function Form({
                 placeholder="+7 или @username"
               />
             </label>
-            <fieldset className="shipping">
-              <legend>Способ получения</legend>
-              {["СДЭК", "Почта России", "Ozon", "Wildberries", "Самовывоз"].map(
-                (v) => (
-                  <label key={v}>
-                    <input
-                      type="radio"
-                      name="delivery"
-                      value={v}
-                      checked={delivery === v}
-                      onChange={() => choose(v)}
-                    />
-                    {delivery === v && <Check />}
-                    {v}
-                  </label>
-                ),
-              )}
-            </fieldset>
             <label>
-              {pickup ? "Комментарий" : "Город, адрес или пункт выдачи"}{" "}
-              <small>по желанию</small>
+              Город и адрес ПВЗ Ozon
+              <input
+                name="pickupPoint"
+                required
+                minLength={4}
+                maxLength={240}
+                placeholder="Город, улица, дом"
+              />
+            </label>
+            <label>
+              Комментарий <small>по желанию</small>
               <textarea
                 name="note"
                 rows={2}
                 maxLength={2000}
-                placeholder={
-                  pickup ? "Пожелания к заказу" : "Можно уточнить позже"
-                }
+                placeholder="Пожелания к заказу"
               />
             </label>
             <small>Используем ваши данные для связи по заказу.</small>
@@ -252,14 +241,13 @@ function Form({
               </div>
             )}
             <div className="between">
-              <span>Итого · {count} шт.</span>
+              <span>Товары · {count} шт.</span>
               <strong>{money(total)}</strong>
             </div>
           </div>
           <small>
-            {pickup
-              ? "Место и время самовывоза согласуем с вами."
-              : "Срок и стоимость доставки согласуем до оплаты."}
+            Доставка Ozon рассчитывается отдельно. После согласования пришлём
+            ссылку на оплату через ЮKassa.
           </small>
           {error && <p role="alert">{error}</p>}
           <button type="submit" className="primary" disabled={busy}>
@@ -277,6 +265,46 @@ function Form({
 
   return (
     <form onSubmit={submit} onInput={edit}>
+      {business && (
+        <>
+          <input type="hidden" name="kind" value="b2b" />
+          <label>
+            Компания или бренд
+            <input
+              name="company"
+              required
+              maxLength={120}
+              autoComplete="organization"
+              placeholder="Название компании или ИП"
+            />
+          </label>
+          <div className="batch-fields">
+            <label>
+              Тираж, шт.
+              <input
+                type="number"
+                name="quantity"
+                required
+                min={1}
+                max={100000}
+                placeholder="100"
+              />
+            </label>
+            <label>
+              Желаемая дата
+              <input type="date" name="requestedDate" />
+            </label>
+          </div>
+          <input
+            name="pickupPoint"
+            aria-label="Город доставки Ozon"
+            placeholder="Город доставки Ozon"
+            required
+            minLength={2}
+            maxLength={240}
+          />
+        </>
+      )}
       <input
         required
         name="name"
@@ -289,7 +317,11 @@ function Form({
         name="contact"
         minLength={4}
         maxLength={120}
-        placeholder="Телефон или Telegram / WhatsApp"
+        placeholder={
+          business
+            ? "Рабочая почта, телефон или Telegram"
+            : "Телефон или Telegram / WhatsApp"
+        }
         aria-label="Контакт"
       />
       <textarea
@@ -297,7 +329,11 @@ function Form({
         required
         minLength={2}
         maxLength={2000}
-        placeholder="Расскажите о своей идее"
+        placeholder={
+          business
+            ? "Что печатаем? Укажите размеры, цвета, требования к логотипу и упаковке."
+            : "Расскажите о своей идее"
+        }
         aria-label="Описание идеи"
       />
       <label>
@@ -308,10 +344,17 @@ function Form({
           accept=".jpg,.jpeg,.png,.webp,.pdf,.stl"
         />
       </label>
-      <small>Контактные данные используем для связи по заявке.</small>
+      <small>
+        Доставка в ПВЗ Ozon. Оплата через ЮKassa после согласования. Данные
+        используем для связи по заявке.
+      </small>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={busy} className="primary">
-        {busy ? "Отправляем…" : "Отправить заявку"}
+        {busy
+          ? "Отправляем…"
+          : business
+            ? "Запросить расчёт"
+            : "Отправить заявку"}
         <ArrowRight />
       </button>
     </form>
@@ -432,6 +475,10 @@ export default function Home() {
   }
   function navigate(n: number) {
     open("");
+    if (n === 6) {
+      document.getElementById("b2b")?.scrollIntoView();
+      return;
+    }
     if (n === 5) {
       open("Доставка");
       return;
@@ -659,6 +706,26 @@ export default function Home() {
               </button>
             ))}
           </div>
+        </section>
+        <section className="wrap" id="b2b">
+          <div>
+            <span className="batch-mark">B2B · StarivaPrint</span>
+            <h2>Тиражи для бизнеса</h2>
+            <p>
+              Бирки для коллекции, таблички для магазина или подарки с логотипом
+              вашей компании.
+            </p>
+            <ol>
+              <li>Пришлите задачу, тираж и макет, если он есть.</li>
+              <li>
+                Получите предложение с ценой за штуку, сроком и стоимостью
+                доставки Ozon.
+              </li>
+              <li>Согласуйте макет и оплатите заказ по ссылке ЮKassa.</li>
+            </ol>
+            <p>Заявка на расчёт не обязывает вас оплачивать тираж.</p>
+          </div>
+          <Form business done={done} />
         </section>
         <section className="wrap" id="idea">
           <div>
@@ -896,9 +963,10 @@ export default function Home() {
           )}
           {modal === "Доставка" && (
             <p>
-              Отправляем по России СДЭК, Почтой России, через Ozon и
-              Wildberries. Укажите город и удобный пункт выдачи при оформлении.
-              Срок и стоимость согласуем до оплаты.
+              Доставка только в пункты выдачи Ozon. Укажите город и адрес ПВЗ.
+              Согласуем срок и полную стоимость с доставкой, затем пришлём
+              ссылку на оплату через ЮKassa. На сайте не нужно вводить данные
+              карты.
             </p>
           )}
           {modal === "Реквизиты" && (

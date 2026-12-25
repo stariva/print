@@ -642,6 +642,55 @@ footer {
   height: 280px;
   margin-top: 60px;
 }
+#b2b {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
+  gap: clamp(24px, 5vw, 72px);
+  background: #294738;
+  color: var(--milk);
+  border-radius: 25px;
+  padding: 5%;
+  margin-bottom: 36px;
+}
+#b2b h2 {
+  text-align: left;
+  margin: 22px 0;
+  color: inherit;
+}
+#b2b ol {
+  padding-left: 22px;
+  margin-block: 30px;
+}
+#b2b li {
+  padding: 10px 0 10px 8px;
+  border-bottom: 1px solid #ffffff35;
+}
+.batch-mark {
+  color: #f1d4ac;
+  letter-spacing: .12em;
+  font-size: 13px;
+}
+#b2b form {
+  min-width: 0;
+  background: var(--milk);
+  color: var(--ink);
+  padding: clamp(14px, 3vw, 32px);
+  border-radius: 18px;
+}
+#b2b input {
+  display: block;
+  max-width: 100%;
+  font-size: 16px;
+}
+.batch-fields {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+.batch-fields label {
+  min-width: 0;
+}
 #idea {
   background: #e9eee6;
   padding: 5%;
@@ -1083,8 +1132,7 @@ dialog::backdrop {
     400 29px/1.1 "Times New Roman",
     serif;
 }
-.checkout-fields label,
-.shipping legend {
+.checkout-fields label {
   font-size: 13px;
   font-weight: 700;
 }
@@ -1104,49 +1152,6 @@ dialog::backdrop {
 }
 .checkout-fields textarea {
   line-height: 1.4;
-}
-.shipping {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-.shipping legend {
-  padding: 0;
-  margin-bottom: 7px;
-}
-.shipping label {
-  position: relative;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  width: auto;
-  border-radius: 22px;
-  font-size: 13px;
-  background: white;
-  border: 1px solid var(--line);
-  padding: 9px 13px;
-  cursor: pointer;
-}
-.shipping label:has(:checked) {
-  background: #e8efe5;
-  border-color: var(--green);
-  color: var(--green);
-}
-.shipping label:focus-within {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
-}
-.shipping input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  margin: 0;
-  height: 100%;
-  cursor: pointer;
-}
-.shipping svg {
-  width: 16px;
-  height: 16px;
 }
 .line {
   display: grid;

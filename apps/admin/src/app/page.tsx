@@ -61,6 +61,7 @@ function Cover() {
 const sections = [
   ["overview", "Обзор"],
   ["orders", "Заказы"],
+  ["business", "B2B"],
   ["catalog", "Каталог"],
   ["queue", "Производство"],
   ["clients", "Клиенты"],

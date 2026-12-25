@@ -57,7 +57,16 @@ export function OrderEditor({
             }
           >
             {stages.map((stage) => (
-              <option key={stage}>{stage}</option>
+              <option
+                key={stage}
+                disabled={
+                  stage === "Отменена" &&
+                  (record.invoice?.status === "pending" ||
+                    record.invoice?.status === "creating")
+                }
+              >
+                {stage}
+              </option>
             ))}
           </select>
         </label>
@@ -132,6 +141,11 @@ export function OrderEditor({
             <input
               name={key}
               type="number"
+              readOnly={
+                key === "received" &&
+                !!record.invoice &&
+                record.invoice.status !== "canceled"
+              }
               required
               min={0}
               max={max}

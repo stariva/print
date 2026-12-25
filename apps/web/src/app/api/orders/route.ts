@@ -23,19 +23,50 @@ import {
 } from "../../products";
 import { notifyOrder } from "./notify";
 
-const schema = z.object({
+const contact = z.object({
   name: z.string().trim().min(1).max(100),
   contact: z.string().trim().min(4).max(120),
-  delivery: z.string().trim().max(80).optional(),
+  pickupPoint: z.string().trim().min(2).max(240).optional(),
   note: z.string().trim().max(2000),
-  items: z
-    .string()
-    .transform((s) => JSON.parse(s))
-    .pipe(z.array(item).max(200))
-    .optional(),
 });
+const business = z.object({
+  company: z.string().trim().min(1).max(120),
+  quantity: z.coerce.number().int().min(1).max(100000),
+  requestedDate: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.iso.date().optional(),
+  ),
+});
+const schema = contact
+  .extend({
+    delivery: z.literal("Ozon").default("Ozon"),
+    kind: z.literal("b2b").optional(),
+    ...business.partial().shape,
+    items: z
+      .string()
+      .transform((s) => JSON.parse(s))
+      .pipe(z.array(item).max(200))
+      .optional(),
+  })
+  .transform(({ kind, company, quantity, requestedDate, ...data }, ctx) => {
+    if (kind === "b2b") {
+      const result = business.safeParse({ company, quantity, requestedDate });
+      if (!result.success || !data.pickupPoint || data.items) {
+        ctx.addIssue({ code: "custom", message: "Invalid business request" });
+        return z.NEVER;
+      }
+      return { ...data, business: result.data };
+    }
+    if (data.items && (data.pickupPoint?.length ?? 0) < 4) {
+      ctx.addIssue({ code: "custom", message: "Missing Ozon pickup point" });
+      return z.NEVER;
+    }
+    return { ...data, business: undefined };
+  });
 
-const storedSchema = schema.extend({
+const storedSchema = contact.extend({
+  delivery: z.string().optional(),
+  business: business.optional(),
   items: z
     .array(
       z.object({
@@ -115,7 +146,7 @@ async function notifySavedOrder(
   id: string,
   data: z.output<typeof storedSchema>,
 ) {
-  if (!data.items) return Response.json({ id });
+  if (!data.items && !data.business) return Response.json({ id });
   const lock = path.join(dir, ".notifying");
   const statusFile = path.join(dir, "notification.json");
   const pending = () =>
@@ -136,12 +167,20 @@ async function notifySavedOrder(
       }
     }
 
-    const items = data.items;
+    const items = data.items ?? [];
+    const business = data.business;
     const shortId = id.slice(0, 8);
     const header = [
-      "Заказ №" + shortId,
+      (business ? "B2B · Запрос расчёта №" : "Заказ №") + shortId,
+      ...(business
+        ? [
+            `${business.company} · ${business.quantity} шт.`,
+            `Желаемая дата: ${business.requestedDate ?? "обсудить"}`,
+          ]
+        : []),
       data.name + " · " + data.contact,
       "Доставка — " + (data.delivery || "по согласованию"),
+      ...(data.pickupPoint ? [data.pickupPoint] : []),
       data.note,
     ].join("\n");
     const cards = items.map(
@@ -163,7 +202,7 @@ async function notifySavedOrder(
         shortId,
         header,
         cards,
-        "Итого " + money(data.total!),
+        business ? "Требуется расчёт" : "Товары " + money(data.total!),
         items.map((i) => ({ png: i.custom?.png })),
       );
       outcome = {
@@ -252,7 +291,8 @@ export async function PATCH(req: Request) {
   const dir = path.join(orders(), key.data);
   try {
     const existing = await readOrder(dir);
-    if (!existing?.items) return new Response(null, { status: 404 });
+    if (!existing?.items && !existing?.business)
+      return new Response(null, { status: 404 });
     return notifySavedOrder(dir, key.data, existing);
   } catch {
     return new Response(null, { status: 500 });

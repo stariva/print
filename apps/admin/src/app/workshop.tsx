@@ -1,9 +1,11 @@
 import { logger } from "@acme/config";
+import { env } from "~/env";
 import { Clients } from "./clients";
 import { Finance } from "./finance";
 import { financialRow } from "./finance-model";
 import { Inventory } from "./inventory";
 import { OrderEditor } from "./order-editor";
+import { PaymentPanel } from "./payment-panel";
 import { clientHistory, formatDay, moscowDay, printQueue } from "./planning";
 import { finances, rubles } from "./production";
 import { Queue } from "./queue";
@@ -17,6 +19,7 @@ export async function Workshop({
   section:
     | "overview"
     | "orders"
+    | "business"
     | "material"
     | "printer"
     | "clients"
@@ -60,9 +63,11 @@ export async function Workshop({
       created: order.created,
       name: order.name,
       stage: order.record.stage,
-      title:
-        order.items?.map((item) => `${item.title} × ${item.qty}`).join(", ") ||
-        "Индивидуальный заказ",
+      title: order.business
+        ? `${order.business.company} · ${order.business.quantity} шт.`
+        : order.items
+            ?.map((item) => `${item.title} × ${item.qty}`)
+            .join(", ") || "Индивидуальный заказ",
     });
     return (
       <main className="mx-auto max-w-6xl space-y-6 px-4 pb-16 md:px-8">
@@ -82,12 +87,16 @@ export async function Workshop({
             today={moscowDay(new Date())}
             printers={inventory.resources.filter((r) => r.kind === "printer")}
             jobs={printQueue(
-              orders.map((order) => ({
-                ...summary(order),
-                printerId: order.record.printerId,
-                plannedMinutes: order.record.plannedMinutes,
-                due: order.record.due,
-              })),
+              orders
+                .filter(
+                  (order) => !order.business || order.record.stage !== "Новая",
+                )
+                .map((order) => ({
+                  ...summary(order),
+                  printerId: order.record.printerId,
+                  plannedMinutes: order.record.plannedMinutes,
+                  due: order.record.due,
+                })),
             )}
           />
         )}
@@ -111,16 +120,19 @@ export async function Workshop({
     (r) => r.kind === "printer" && r.state === "Свободен",
   );
   const focused = section === "orders" && Boolean(orderKey);
-  const visible = focused
-    ? orders.filter((order) => order.id.slice(0, 18) === orderKey)
-    : section === "orders"
-      ? orders
-      : orders
-          .filter(
-            ({ record }) =>
-              record.stage !== "Выдана" && record.stage !== "Отменена",
-          )
-          .slice(0, 5);
+  const visible =
+    section === "business"
+      ? orders.filter((order) => order.business)
+      : focused
+        ? orders.filter((order) => order.id.slice(0, 18) === orderKey)
+        : section === "orders"
+          ? orders
+          : orders
+              .filter(
+                ({ record }) =>
+                  record.stage !== "Выдана" && record.stage !== "Отменена",
+              )
+              .slice(0, 5);
   const totals = orders.reduce(
     (sum, { record }) => {
       const { paid, costs } = finances(record);
@@ -198,11 +210,13 @@ export async function Workshop({
         {warning}
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold">
-            {focused
-              ? "Карточка заказа"
-              : section === "orders"
-                ? "Все заказы"
-                : "Последние открытые"}
+            {section === "business"
+              ? "Заявки компаний"
+              : focused
+                ? "Карточка заказа"
+                : section === "orders"
+                  ? "Все заказы"
+                  : "Последние открытые"}
           </h2>
           <a
             href="/?section=orders"
@@ -213,13 +227,21 @@ export async function Workshop({
               : `Все заказы (${orders.length})`}
           </a>
         </div>
+        {section === "business" && (
+          <p className="text-sm text-muted-foreground">
+            Согласуйте макет, тираж, цену и доставку. Чтобы передать тираж в
+            производство, смените статус с «Новая» на «В работе».
+          </p>
+        )}
         {!visible.length && !skipped && (
           <p className="rounded-2xl border border-dashed p-8 text-center">
-            {focused
-              ? "Заказ не найден."
-              : orders.length
-                ? "Нет открытых заявок."
-                : "Здесь появятся заказы с витрины и индивидуальные заявки."}
+            {section === "business"
+              ? "Здесь появятся запросы из раздела «Для бизнеса»."
+              : focused
+                ? "Заказ не найден."
+                : orders.length
+                  ? "Нет открытых заявок."
+                  : "Здесь появятся заказы с витрины и индивидуальные заявки."}
           </p>
         )}
         <div className="space-y-3">
@@ -231,7 +253,9 @@ export async function Workshop({
             >
               <summary className="cursor-pointer p-4">
                 <span className="wrap-break-word font-semibold">
-                  {order.name}
+                  {order.business
+                    ? `B2B · ${order.business.company} · ${order.business.quantity} шт.`
+                    : order.name}
                 </span>{" "}
                 · {order.record.stage}
                 <span className="float-right ml-2 font-medium">
@@ -253,8 +277,19 @@ export async function Workshop({
               </summary>
               <div className="grid gap-6 border-t p-4 lg:grid-cols-2">
                 <div className="min-w-0 space-y-3 text-sm wrap-anywhere">
-                  <p className="font-medium">{order.contact}</p>
-                  {order.delivery && <p>Доставка: {order.delivery}</p>}
+                  <p className="font-medium">
+                    {order.name} · {order.contact}
+                  </p>
+                  {order.business?.requestedDate && (
+                    <p>
+                      Желаемая дата: {formatDay(order.business.requestedDate)}
+                    </p>
+                  )}
+                  {order.delivery && (
+                    <p>
+                      Доставка: {order.delivery} {order.pickupPoint}
+                    </p>
+                  )}
                   {order.items?.map((item, index) => (
                     <div
                       key={`${index}-${item.title}`}
@@ -270,7 +305,35 @@ export async function Workshop({
                     </div>
                   ))}
                   <p className="whitespace-pre-wrap">{order.note}</p>
-                  {order.attachment && <p>Вложение: {order.attachment}</p>}
+                  {order.attachment && (
+                    <a
+                      className="block underline"
+                      download
+                      href={`/api/attachments/${order.id}`}
+                    >
+                      Скачать вложение: {order.attachment}
+                    </a>
+                  )}
+                  <PaymentPanel
+                    company={order.business?.company}
+                    due={
+                      order.record.due ? formatDay(order.record.due) : undefined
+                    }
+                    id={order.id}
+                    version={order.version}
+                    bill={order.record.invoice}
+                    total={order.total}
+                    quantity={order.business?.quantity}
+                    enabled={Boolean(
+                      env.YOOKASSA_SHOP_ID &&
+                        env.YOOKASSA_SECRET_KEY &&
+                        env.YOOKASSA_RETURN_URL,
+                    )}
+                    blocked={
+                      order.record.stage === "Отменена" ||
+                      order.record.received > 0
+                    }
+                  />
                 </div>
                 <OrderEditor
                   key={order.version}

@@ -9,7 +9,22 @@ export const stages = [
 ] as const;
 const amount = z.number().nonnegative().max(10_000_000).multipleOf(0.01);
 
+export const invoice = z.object({
+  key: z.uuidv4(),
+  created: z.iso.datetime(),
+  shop: z.string(),
+  returnUrl: z.url({ protocol: /^https$/ }),
+  goods: amount.positive(),
+  shipping: amount,
+  status: z.enum(["creating", "pending", "succeeded", "canceled"]),
+  paymentId: z.string().optional(),
+  url: z.url({ protocol: /^https$/ }).optional(),
+  test: z.boolean().optional(),
+});
+export type Invoice = z.infer<typeof invoice>;
+
 export const production = z.object({
+  invoice: invoice.optional(),
   due: z.iso.date().optional(),
   plannedMinutes: z.number().int().min(0).max(1_000_000).default(0),
   materialId: z.uuidv4().optional(),
