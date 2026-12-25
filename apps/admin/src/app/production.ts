@@ -36,14 +36,21 @@ export const initial: Production = {
   other: 0,
 };
 
-export function finances(record: Production) {
+export function costParts(
+  record: Pick<Production, "grams" | "perKg" | "minutes" | "perHour" | "other">,
+) {
   const material = Math.round(
     (record.grams * Math.round(record.perKg * 100)) / 1000,
   );
   const printing = Math.round(
     (record.minutes * Math.round(record.perHour * 100)) / 60,
   );
-  const costs = material + printing + Math.round(record.other * 100);
+  return { material, printing, other: Math.round(record.other * 100) };
+}
+
+export function finances(record: Production) {
+  const { material, printing, other } = costParts(record);
+  const costs = material + printing + other;
   const paid = Math.round(record.received * 100);
   return { paid, costs, balance: paid - costs };
 }

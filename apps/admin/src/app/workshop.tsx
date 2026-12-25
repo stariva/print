@@ -1,5 +1,7 @@
 import { logger } from "@acme/config";
 import { Clients } from "./clients";
+import { Finance } from "./finance";
+import { financialRow } from "./finance-model";
 import { Inventory } from "./inventory";
 import { OrderEditor } from "./order-editor";
 import { clientHistory, formatDay, moscowDay, printQueue } from "./planning";
@@ -12,7 +14,14 @@ export async function Workshop({
   section,
   orderKey,
 }: {
-  section: "overview" | "orders" | "material" | "printer" | "clients" | "queue";
+  section:
+    | "overview"
+    | "orders"
+    | "material"
+    | "printer"
+    | "clients"
+    | "queue"
+    | "finance";
   orderKey?: string;
 }) {
   const data = await readWorkshop().catch(() => {
@@ -33,6 +42,18 @@ export async function Workshop({
       Не удалось прочитать заявок: {skipped}. Итоги и остатки неполные.
     </p>
   );
+  if (section === "finance") {
+    return (
+      <main className="mx-auto max-w-6xl space-y-6 px-4 pb-16 md:px-8">
+        {warning}
+        <Finance
+          rows={orders.map(financialRow)}
+          today={moscowDay(new Date())}
+          resources={inventory.resources}
+        />
+      </main>
+    );
+  }
   if (section === "clients" || section === "queue") {
     const summary = (order: (typeof orders)[number]) => ({
       key: order.id.slice(0, 18),

@@ -60,6 +60,7 @@ const sections = [
   ["orders", "Заказы"],
   ["queue", "Производство"],
   ["clients", "Клиенты"],
+  ["finance", "Финансы"],
   ["material", "Склад"],
   ["printer", "Принтеры"],
 ] as const;

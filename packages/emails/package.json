@@ -25,14 +25,14 @@
   },
   "dependencies": {
     "@acme/config": "workspace:*",
-    "@aws-sdk/client-sesv2": "3.1194.0",
+    "@aws-sdk/client-sesv2": "3.1197.0",
     "@radix-ui/colors": "3.0.0",
     "@react-email/components": "1.0.12",
-    "nodemailer": "^10.6.8",
+    "nodemailer": "^11.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-email": "6.11.21",
-    "resend": "^6.50.0"
+    "react-email": "6.11.23",
+    "resend": "^6.51.2"
   },
   "devDependencies": {
     "@acme/tsconfig": "workspace:*",
@@ -41,7 +41,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "tsdown": "0.23.11",
+    "tsdown": "0.23.12",
     "typescript": "7.1.2"
   }
 }

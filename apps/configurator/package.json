@@ -10,28 +10,28 @@
     "start": "node server.mjs"
   },
   "dependencies": {
-    "@fontsource/caveat": "latest",
-    "@fontsource/manrope": "latest",
-    "@fontsource/montserrat": "latest",
-    "@fontsource/pacifico": "latest",
-    "@fontsource/playfair-display": "latest",
-    "@fontsource/rubik": "latest",
-    "express": "^5.1.0",
-    "express-rate-limit": "^8.2.0",
-    "lucide-react": "^1.94.0",
+    "@fontsource/caveat": "^6.0.0",
+    "@fontsource/manrope": "^6.0.0",
+    "@fontsource/montserrat": "^6.0.0",
+    "@fontsource/pacifico": "^6.0.0",
+    "@fontsource/playfair-display": "^6.0.0",
+    "@fontsource/rubik": "^6.0.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "lucide-react": "^1.96.0",
     "pngjs": "7.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "26.6.12",
     "@types/pngjs": "6.0.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
-    "vite": "^7.2"
+    "vite": "^8.4.6"
   }
 }
