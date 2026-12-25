@@ -5,6 +5,7 @@ import "./src/env";
 const config: NextConfig = {
   devIndicators: false,
   output: "standalone",
+  outputFileTracingExcludes: { "/*": [".orders/**/*"] },
   /** Workspace package consumed as TypeScript source (`exports` → src/). */
   transpilePackages: ["@acme/web-api"],
   /** `Link href` / `router.push` are checked against the app's routes. */

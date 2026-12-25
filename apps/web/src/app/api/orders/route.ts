@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { env } from "~/env";
 import { notifyOrder } from "../../../../../configurator/src/services/notify";
 import { details, item, money, subtotal, title, total } from "../../products";
 
@@ -27,7 +28,12 @@ const schema = z.object({
 const storedSchema = schema.extend({ items: z.array(item).optional() });
 const orderId = z.uuidv4();
 const invalid = () => new Response(null, { status: 400 });
-const orders = () => path.join(process.cwd(), ".orders");
+function orders() {
+  if (!env.ORDERS_DIR) return path.join(process.cwd(), ".orders");
+  if (!path.isAbsolute(env.ORDERS_DIR))
+    throw new Error("Expected absolute ORDERS_DIR");
+  return env.ORDERS_DIR;
+}
 const hasCode = (error: unknown, code: string) =>
   error instanceof Error && "code" in error && error.code === code;
 

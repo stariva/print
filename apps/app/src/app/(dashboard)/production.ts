@@ -1,0 +1,47 @@
+import { z } from "zod";
+
+export const stages = [
+  "Новая",
+  "В работе",
+  "Готова",
+  "Выдана",
+  "Отменена",
+] as const;
+const amount = z.number().nonnegative().max(10_000_000).multipleOf(0.01);
+
+export const production = z.object({
+  stage: z.enum(stages),
+  received: amount,
+  grams: z.number().int().min(0).max(1_000_000),
+  perKg: amount.max(100_000),
+  minutes: z.number().int().min(0).max(1_000_000),
+  perHour: amount.max(100_000),
+  other: amount,
+});
+
+export type Production = z.infer<typeof production>;
+
+export const initial: Production = {
+  stage: "Новая",
+  received: 0,
+  grams: 0,
+  perKg: 0,
+  minutes: 0,
+  perHour: 0,
+  other: 0,
+};
+
+export function finances(record: Production) {
+  const material = Math.round(
+    (record.grams * Math.round(record.perKg * 100)) / 1000,
+  );
+  const printing = Math.round(
+    (record.minutes * Math.round(record.perHour * 100)) / 60,
+  );
+  const costs = material + printing + Math.round(record.other * 100);
+  const paid = Math.round(record.received * 100);
+  return { paid, costs, balance: paid - costs };
+}
+
+export const rubles = (cents: number) =>
+  `${(cents / 100).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
