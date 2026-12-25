@@ -20,6 +20,7 @@
     "dev:all": "turbo watch dev --continue",
     "dev:next": "turbo watch dev -F @acme/app...",
     "dev:web": "turbo watch dev -F @acme/web...",
+    "dev:admin": "turbo watch dev -F @acme/admin...",
     "jobs:dev": "bun run --cwd packages/jobs worker",
     "format": "biome format . --skip-parse-errors",
     "format:fix": "biome format --write . --skip-parse-errors",

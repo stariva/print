@@ -1,4 +1,3 @@
-import { isAdmin } from "@acme/auth/roles";
 import { paths } from "@acme/config";
 import {
   Sidebar,
@@ -36,7 +35,6 @@ async function SessionSidebar() {
 
   return (
     <AppSidebar
-      admin={isAdmin(session.user)}
       user={{
         name: session.user.name,
         email: session.user.email,

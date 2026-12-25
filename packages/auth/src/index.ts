@@ -13,6 +13,7 @@ export function initAuth<
   baseUrl: string;
   productionUrl: string;
   secret: string | undefined;
+  cookiePrefix?: string;
   googleClientId?: string;
   googleClientSecret?: string;
   sendEmail?: (data: {
@@ -43,11 +44,12 @@ export function initAuth<
      * doesn't reveal whether an account exists. Failures are logged.
      * @see https://www.better-auth.com/docs/reference/options#advanced
      */
-    ...(options.runInBackground && {
-      advanced: {
+    advanced: {
+      cookiePrefix: options.cookiePrefix,
+      ...(options.runInBackground && {
         backgroundTasks: { handler: options.runInBackground },
-      },
-    }),
+      }),
+    },
     /**
      * Built-in rate limiting protects auth endpoints (sign-in, OTP, password
      * reset) from brute-force and abuse. Tune per environment as needed.

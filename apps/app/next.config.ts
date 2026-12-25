@@ -44,7 +44,6 @@ const securityHeaders = [
 export default async function createNextConfig(): Promise<NextConfig> {
   const config: NextConfig = {
     output: "standalone",
-    outputFileTracingExcludes: { "/*": ["../web/.orders/**/*"] },
     /**
      * Workspace packages consumed as TypeScript source (`exports` → src/).
      * Packages that ship a built `dist/` (@acme/config, @acme/emails,

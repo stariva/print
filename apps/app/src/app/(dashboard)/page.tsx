@@ -1,4 +1,3 @@
-import { isAdmin } from "@acme/auth/roles";
 import { paths } from "@acme/config";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -10,7 +9,6 @@ import {
 } from "~/components/dashboard";
 import { SiteHeader } from "~/components/layout";
 import data from "./data.json";
-import { Workshop } from "./workshop";
 
 export default function Page() {
   return (
@@ -23,17 +21,6 @@ export default function Page() {
 async function Dashboard() {
   const session = await getSession();
   if (!session?.user) redirect(paths.auth.login);
-  if (isAdmin(session.user)) {
-    if (!session.user.emailVerified) {
-      return (
-        <p className="p-6">
-          Для доступа к заказам подтвердите почту: выйдите из аккаунта и войдите
-          по коду из письма.
-        </p>
-      );
-    }
-    return <Workshop />;
-  }
   return (
     <>
       <SiteHeader />

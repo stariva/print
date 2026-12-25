@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #fcfbf6;
+  --color-card: #fff;
+  --color-primary: #294738;
+  --color-primary-foreground: #fffdf4;
+  --color-muted: #f1f2eb;
+  --color-muted-foreground: #566259;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: "Segoe UI", "Trebuchet MS", sans-serif;
+}
+
+@layer base {
+  * { border-color: #d2dacf; }
+  body { background: var(--color-background); color: #202f27; }
+  :focus-visible { outline: 3px solid #bc7738; outline-offset: 3px; }
+  button, summary { cursor:pointer; }
+  button:disabled { cursor:wait; opacity:0.6; }
+}
+
+.login-shell {
+  display:grid;
+  min-height:100svh;
+  grid-template-columns: minmax(0, 1fr) minmax(480px, 1fr);
+  background: radial-gradient(ellipse at 90% 90%, #f0e9db, transparent 60%);
+}
+.cover {
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding:clamp(32px,5vw,90px);
+  color:var(--color-primary-foreground);
+  background:radial-gradient(ellipse at 70% 40%, #41624e, #1d382b);
+}
+.relief {
+  position:absolute;
+  z-index:-1;
+  width:min(96%,68svh);
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  color:#e1c598;
+  stroke-width:1.35;
+}
+@media(max-width:760px){
+  .login-shell {grid-template-columns:minmax(0,1fr);grid-template-rows: minmax(170px,29svh) auto;}
+  .cover {padding:24px;}
+  .relief {left:90%;opacity:0.55;}
+}

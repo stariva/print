@@ -1,5 +1,4 @@
 import { logger } from "@acme/config";
-import { SiteHeader } from "~/components/layout";
 import { OrderEditor } from "./order-editor";
 import { finances, rubles } from "./production";
 import { readWorkshop } from "./workshop-store";
@@ -32,7 +31,6 @@ export async function Workshop() {
   );
   return (
     <>
-      <SiteHeader title="Мастерская" />
       <main className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-16 md:px-8">
         <div className="rounded-3xl bg-[#294738] p-6 text-[#fcfbf7] md:p-9">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -123,6 +121,7 @@ export async function Workshop() {
                   {order.attachment && <p>Вложение: {order.attachment}</p>}
                 </div>
                 <OrderEditor
+                  key={order.version}
                   id={order.id}
                   version={order.version}
                   record={order.record}

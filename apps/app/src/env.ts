@@ -16,7 +16,6 @@ export const env = createEnv({
    */
   server: {
     PORT: z.coerce.number().default(3000),
-    ORDERS_DIR: z.string().trim().min(1).optional(),
   },
 
   /**

@@ -92,12 +92,10 @@ const data = {
 };
 
 export function AppSidebar({
-  admin,
   user,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   user: { name: string; email: string; avatar: string };
-  admin?: boolean;
 }) {
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -121,22 +119,8 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {admin ? (
-          <NavSecondary
-            items={[
-              {
-                title: "Мастерская",
-                url: paths.dashboard.root,
-                icon: IconDashboard,
-              },
-            ]}
-          />
-        ) : (
-          <>
-            <NavMain items={data.navMain} />
-            <NavDocuments items={data.documents} />
-          </>
-        )}
+        <NavMain items={data.navMain} />
+        <NavDocuments items={data.documents} />
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
