@@ -232,12 +232,16 @@ export function price(d: Design) {
     p.materials[d.material]![1] +
     (d.extra ? p.extra : 0) +
     (d.gift && !p.once ? p.fee : 0);
+  const orderFee = d.gift && p.once ? p.fee : 0;
+  const totalCents = Math.round((unit * d.q * k + orderFee) * 100);
   return {
     unit,
+    discountedUnit: unit * k,
+    orderFee,
+    savings: (Math.round((unit * d.q + orderFee) * 100) - totalCents) / 100,
     discount: Math.round((1 - k) * 100),
     next: tiers.find(([n]) => n > d.q),
-    total:
-      Math.round((unit * d.q * k + (d.gift && p.once ? p.fee : 0)) * 100) / 100,
+    total: totalCents / 100,
   };
 }
 export function details(d: Design) {

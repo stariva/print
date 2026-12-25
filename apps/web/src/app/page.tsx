@@ -30,6 +30,7 @@ import { Quantity } from "./designer";
 import { matchesProduct, Product } from "./product-card";
 import { ProductPhoto, variants } from "./product-photo";
 import {
+  cartSummary,
   catalogDesign,
   cats,
   details,
@@ -40,7 +41,6 @@ import {
   products,
   subtotal,
   title,
-  total,
 } from "./products";
 import { StorefrontHero } from "./storefront-hero";
 
@@ -162,6 +162,7 @@ function Form({
   if (items) {
     const pickup = delivery === "Самовывоз";
     const count = items.reduce((sum, i) => sum + i.qty, 0);
+    const { savings, total } = cartSummary(items);
     return (
       <form className="checkout" onSubmit={submit} onInput={edit}>
         <div className="checkout-scroll">
@@ -227,9 +228,17 @@ function Form({
           </fieldset>
         </div>
         <div className="checkout-total">
-          <div className="between">
-            <span>Итого · {count} шт.</span>
-            <strong aria-live="polite">{money(total(items))}</strong>
+          <div aria-live="polite" aria-atomic="true">
+            {savings > 0 && (
+              <div className="between checkout-savings">
+                <span>Скидка за тираж</span>
+                <span>−{money(savings)}</span>
+              </div>
+            )}
+            <div className="between">
+              <span>Итого · {count} шт.</span>
+              <strong>{money(total)}</strong>
+            </div>
           </div>
           <small>
             {pickup

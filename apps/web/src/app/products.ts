@@ -150,25 +150,39 @@ export function details(i: Item) {
 export function discount(i: Item) {
   return !i.design ? 0 : i.qty >= 50 ? 20 : i.qty >= 10 ? 10 : 0;
 }
-export function cost(i: Item, previous: Item[] = []) {
+function quote(i: Item, previous: Item[]) {
   if (i.custom) {
     const d = i.custom;
     const duplicate =
       custom[d.cat]!.once &&
       previous.some((x) => x.custom?.cat === d.cat && x.custom.gift);
-    return price({ ...d, q: i.qty, gift: d.gift && !duplicate }).total;
+    return price({ ...d, q: i.qty, gift: d.gift && !duplicate });
   }
   const base = i.design
     ? [90, 150, 240, 180][i.id]! + i.design.size * 40
     : [110, 290, 190, 990][i.id]!;
-  return Math.round((base * i.qty * (100 - discount(i))) / 100);
+  const total = Math.round((base * i.qty * (100 - discount(i))) / 100);
+  return { total, savings: base * i.qty - total };
+}
+
+export function cost(i: Item, previous: Item[] = []) {
+  return quote(i, previous).total;
 }
 
 export function subtotal(items: Item[], n: number) {
   return cost(items[n]!, items.slice(0, n));
 }
+export function cartSummary(items: Item[]) {
+  let totalCents = 0;
+  let savedCents = 0;
+  for (const [index, item] of items.entries()) {
+    const line = quote(item, items.slice(0, index));
+    totalCents += Math.round(line.total * 100);
+    savedCents += Math.round(line.savings * 100);
+  }
+  return { total: totalCents / 100, savings: savedCents / 100 };
+}
+
 export function total(items: Item[]) {
-  return (
-    Math.round(items.reduce((s, _, n) => s + subtotal(items, n), 0) * 100) / 100
-  );
+  return cartSummary(items).total;
 }

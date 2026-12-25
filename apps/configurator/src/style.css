@@ -432,6 +432,35 @@ input[type="checkbox"] {
 .totals h2 {
   font-size: 28px;
 }
+.savings {
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 6px;
+}
+.tier-offer {
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  justify-content: space-between;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #edf4ec;
+  color: var(--green);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tier-offer small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.tier-offer strong {
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .cta {
   background: var(--green);
   border-radius: 28px;

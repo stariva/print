@@ -261,7 +261,8 @@ export function App({
       : !d.text.trim()
         ? "Введите надпись"
         : "";
-  const { unit, total, next, discount } = price(d);
+  const { discountedUnit, total, next, discount, savings, orderFee } = price(d);
+  const offer = next ? { qty: next[0], ...price({ ...d, q: next[0] }) } : null;
   function save(items: Item[]) {
     update(items);
     try {
@@ -686,7 +687,7 @@ export function App({
               </div>
               <div className="row totals">
                 <div>
-                  <small>{money(unit * (1 - discount / 100))} / шт.</small>
+                  <small>{money(discountedUnit)} / шт.</small>
                   {discount > 0 && <b className="discount">−{discount}%</b>}
                   <h2 aria-live="polite">{money(total)}</h2>
                 </div>
@@ -699,11 +700,35 @@ export function App({
                   <ShoppingCart size={21} />В корзину
                 </button>
               </div>
-              {next && (
+              {orderFee > 0 && (
                 <small>
-                  Добавьте ещё {next[0] - d.q} шт. для скидки{" "}
-                  {Math.round(100 - next[1] * 100)}%
+                  Включено: {p.option} — {money(orderFee)} за заказ
                 </small>
+              )}
+              {savings > 0 && (
+                <p className="savings">
+                  Экономия за тираж: {money(savings)}
+                  {!offer && " · Максимальная скидка"}
+                </p>
+              )}
+              {offer && (
+                <button
+                  type="button"
+                  className="tier-offer"
+                  onClick={() => set({ q: offer.qty })}
+                >
+                  <span>
+                    {offer.qty} шт. за {money(offer.total)} · −{offer.discount}%
+                    <small>
+                      {offer.total === total
+                        ? "Больше изделий за ту же сумму"
+                        : offer.total < total
+                          ? `На ${money(total - offer.total)} дешевле текущего тиража`
+                          : `${money(offer.discountedUnit)} / шт.`}
+                    </small>
+                  </span>
+                  <strong>+{offer.qty - d.q} шт.</strong>
+                </button>
               )}
               {invalid && (
                 <button

@@ -1230,6 +1230,11 @@ print-designer {
   border-top: 1px solid var(--line);
   background: white;
 }
+.checkout-savings {
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 700;
+}
 .checkout-total strong {
   font-size: 25px;
   letter-spacing: -0.04em;

@@ -39,6 +39,20 @@ test("Скидки и разовые опции", () => {
     3150,
   );
 });
+test("Экономия считается за тираж без разового сбора", () => {
+  const design = { ...initial(0), size: 1, gift: true };
+  const before = price({ ...design, q: 9 });
+  const ten = price({ ...design, q: 10 });
+  assert.equal(before.savings, 0);
+  assert.equal(ten.total, before.total);
+  assert.equal(ten.orderFee, 60);
+  assert.equal(ten.savings, 58.5);
+  const fifty = price({ ...design, q: 50 });
+  assert.equal(fifty.savings, 731.25);
+  assert.equal(fifty.next, undefined);
+  assert.ok(fifty.total < price({ ...design, q: 49 }).total);
+});
+
 test("Telegram HTML и фото без обращения к сети", async (t) => {
   process.env.VITE_TELEGRAM_BOT_TOKEN = "test";
   process.env.VITE_TELEGRAM_CHAT_ID = "example";
