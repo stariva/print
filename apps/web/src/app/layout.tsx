@@ -1,8 +1,22 @@
+import type { Metadata } from "next";
 import "./styles.css";
-export const metadata = {
-  title: "StarivaPrint — мастерская 3D-печати",
-  description:
-    "Умная эстетика для дома, сада, творчества и праздников. Соберите свою 3D-бирку или выберите готовый подарок.",
+
+const title = "StarivaPrint — мастерская 3D-печати";
+const description =
+  "Бирки для рукоделия, садовые таблички и украшения на заказ. Создайте свой макет и узнайте цену в 3D-конфигураторе.";
+export const metadata: Metadata = {
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    locale: "ru_RU",
+    siteName: "StarivaPrint",
+    type: "website",
+    images: [
+      { url: "/hero.webp", alt: "Бирки и снежинка из мастерской StarivaPrint" },
+    ],
+  },
   metadataBase: new URL("https://starivaprint.ru"),
   icons: { icon: "/mark.svg" },
 };

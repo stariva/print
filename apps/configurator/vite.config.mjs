@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import { api } from "./api.mjs";
+
 function install(server) {
   server.middlewares.use(api);
 }

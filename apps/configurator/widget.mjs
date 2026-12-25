@@ -1,6 +1,7 @@
-import { build } from "vite";
-import tailwind from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
+import tailwind from "@tailwindcss/vite";
+import { build } from "vite";
+
 const root = fileURLToPath(new URL(".", import.meta.url));
 await build({
   root,

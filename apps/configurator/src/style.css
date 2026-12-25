@@ -344,7 +344,8 @@ textarea {
   font-size: 18px;
   color: #22252a;
 }
-label {
+label,
+.option-label {
   display: block;
   font-weight: 700;
   margin: 18px 0 8px;
@@ -668,7 +669,8 @@ input[type="checkbox"] {
   .heading button {
     font-size: 12px;
   }
-  .step label {
+  .step label,
+  .step .option-label {
     margin-top: 12px;
   }
   nav {

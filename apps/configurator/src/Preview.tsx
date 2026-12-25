@@ -43,6 +43,7 @@ export function Shape({ cat, shape }: { cat: number; shape: number }) {
     h = cat === 1 ? 18 : cat || w === 30 ? 30 : 23;
   return (
     <svg
+      aria-hidden="true"
       width="54"
       height="34"
       viewBox="-27 -17 54 34"
@@ -156,6 +157,7 @@ export function Preview({ d, scale }: { d: Design; scale: boolean }) {
       width="800"
       height="560"
     >
+      <title>Предпросмотр изделия: {d.text}</title>
       <defs>
         <filter id="shadow" x="-60%" y="-60%" width="220%" height="240%">
           <feDropShadow

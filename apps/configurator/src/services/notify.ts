@@ -1,4 +1,4 @@
-const escape = (s: string) =>
+const escapeHtml = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 export async function notifyOrder(
   id: string,
@@ -19,7 +19,7 @@ export async function notifyOrder(
     );
     if (!res.ok || !(await res.json()).ok) throw Error();
   }
-  let message = "<b>" + escape(header) + "</b>";
+  let message = "<b>" + escapeHtml(header) + "</b>";
   async function flush() {
     const data = new FormData();
     data.append("parse_mode", "HTML");
@@ -27,7 +27,7 @@ export async function notifyOrder(
     await send("sendMessage", data);
     message = "№" + id;
   }
-  for (const piece of [...cards.map(escape), "<b>" + footer + "</b>"]) {
+  for (const piece of [...cards.map(escapeHtml), "<b>" + footer + "</b>"]) {
     if (message.length + piece.length > 3950) await flush();
     message += "\n\n" + piece;
   }

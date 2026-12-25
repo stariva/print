@@ -1,30 +1,31 @@
 import {
   Check,
-  Shapes,
-  MoveDiagonal,
-  Type,
-  Palette,
-  SlidersHorizontal,
   ChevronDown,
   Download,
   Expand,
   Layers,
   Minus,
+  MoveDiagonal,
+  Palette,
   Plus,
   RotateCcw,
   Ruler,
+  Shapes,
   ShoppingBag,
   ShoppingCart,
+  SlidersHorizontal,
   Sprout,
   Tag,
   Trash2,
   TreePine,
+  Type,
   X,
 } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -90,6 +91,7 @@ function Count({ d, set }: { d: Design; set: (v: number) => void }) {
   return (
     <div className="count">
       <button
+        type="button"
         aria-label="Уменьшить"
         disabled={d.q <= min}
         onClick={() => set(d.q - 1)}
@@ -116,6 +118,7 @@ function Count({ d, set }: { d: Design; set: (v: number) => void }) {
         }}
       />
       <button
+        type="button"
         disabled={d.q >= 999}
         aria-label="Увеличить"
         onClick={() => set(d.q + 1)}
@@ -215,8 +218,11 @@ export function App({
     if (offset < 0) window.scrollBy({ top: offset, behavior: "instant" });
   }
   const textField = useRef<HTMLInputElement>(null);
+  const loadCustomization = useEffectEvent((next: Design) =>
+    switchDesign(next, 2),
+  );
   useLayoutEffect(() => {
-    if (customization) switchDesign(customization, 2);
+    if (customization) loadCustomization(customization);
   }, [customization]);
   useLayoutEffect(() => {
     if (d !== customization) return;
@@ -354,6 +360,7 @@ export function App({
               const Icon = [Tag, Sprout, TreePine][i];
               return (
                 <button
+                  type="button"
                   key={i}
                   aria-pressed={i === d.cat}
                   onClick={() => {
@@ -371,6 +378,7 @@ export function App({
           </nav>
           {!onAdd && (
             <button
+              type="button"
               className="bag"
               onClick={(event) => {
                 opener.current = event.currentTarget;
@@ -392,6 +400,7 @@ export function App({
           )}
           <h1>Конфигуратор</h1>
           <button
+            type="button"
             aria-label="Сбросить настройки"
             onClick={() => {
               switchDesign(initial(d.cat));
@@ -408,6 +417,7 @@ export function App({
                 <Preview d={d} scale={scale} />
                 <span className="measure">{dimension(d)}</span>
                 <button
+                  type="button"
                   className="expand"
                   aria-label={zoom ? "Закрыть превью" : "Развернуть превью"}
                   onClick={() => expand(!zoom)}
@@ -416,12 +426,20 @@ export function App({
                 </button>
               </div>
               <div className="tools">
-                <button onClick={() => toggle(!scale)} aria-pressed={scale}>
+                <button
+                  type="button"
+                  onClick={() => toggle(!scale)}
+                  aria-pressed={scale}
+                >
                   <Ruler size={19} />
                   Масштаб
                   <i className={scale ? "on" : ""} />
                 </button>
-                <button disabled={busy} onClick={() => exportImage(false)}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => exportImage(false)}
+                >
                   <Download size={18} />
                   Скачать PNG
                 </button>
@@ -439,6 +457,7 @@ export function App({
             <div className="tabs" role="group" aria-label="Настройки изделия">
               {panels.map(([label, title, Icon], i) => (
                 <button
+                  type="button"
                   key={title}
                   aria-pressed={i === panel}
                   onClick={() => openPanel(i)}
@@ -455,6 +474,7 @@ export function App({
                   <div className="choices">
                     {p.shapes.map((name, i) => (
                       <button
+                        type="button"
                         key={i}
                         title={name}
                         aria-pressed={d.shape === i}
@@ -491,6 +511,7 @@ export function App({
                   <div className="choices sizes">
                     {sizes.map((s, i) => (
                       <button
+                        type="button"
                         key={i}
                         aria-pressed={i === d.size}
                         onClick={() => set({ size: i })}
@@ -544,10 +565,15 @@ export function App({
                       Добавить год ({year})
                     </label>
                   )}
-                  <label>Шрифт</label>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="option-label">Шрифт</div>
+                  <div
+                    role="group"
+                    aria-label="Шрифт"
+                    className="flex flex-wrap gap-2"
+                  >
                     {fonts.map((f, i) => (
                       <button
+                        type="button"
                         className="chip"
                         key={f}
                         style={{ fontFamily: f, fontWeight: weights[i] }}
@@ -564,12 +590,12 @@ export function App({
                 <>
                   {(["bg", "fg"] as const).map((k) => (
                     <div key={k}>
-                      <label>
+                      <div className="option-label">
                         {k === "bg" ? "Основа" : "Текст и рамка"}
                         <small className="float-right">
                           {palette[d[k]][0]}
                         </small>
-                      </label>
+                      </div>
                       <div
                         className="swatches"
                         role="group"
@@ -577,6 +603,7 @@ export function App({
                       >
                         {palette.map(([name, color], i) => (
                           <button
+                            type="button"
                             className="color"
                             key={name}
                             title={name}
@@ -648,6 +675,7 @@ export function App({
                 <Count d={d} set={(q) => set({ q })} />
                 {p.quick.map((q) => (
                   <button
+                    type="button"
                     key={q}
                     aria-pressed={q === d.q}
                     onClick={() => set({ q })}
@@ -663,6 +691,7 @@ export function App({
                   <h2 aria-live="polite">{money(total)}</h2>
                 </div>
                 <button
+                  type="button"
                   className="cta"
                   disabled={busy || !!invalid}
                   onClick={(event) => exportImage(true, event.currentTarget)}
@@ -678,6 +707,7 @@ export function App({
               )}
               {invalid && (
                 <button
+                  type="button"
                   className="bad"
                   onClick={() => openPanel(!long && d.bg === d.fg ? 3 : 2)}
                 >
@@ -708,7 +738,11 @@ export function App({
           <div className="drawer">
             <div className="row">
               <h2>Корзина</h2>
-              <button aria-label="Закрыть" onClick={() => drawer(false)}>
+              <button
+                type="button"
+                aria-label="Закрыть"
+                onClick={() => drawer(false)}
+              >
                 <X />
               </button>
             </div>
@@ -723,6 +757,7 @@ export function App({
                       <div className="row">
                         <strong>{products[item.cat].name}</strong>
                         <button
+                          type="button"
                           aria-label="Удалить"
                           onClick={() => save(cart.filter((_, j) => j !== i))}
                         >
@@ -787,7 +822,7 @@ export function App({
                   </label>
                   <p className="bad">{storageError}</p>
                   <p className="bad">{checkoutError}</p>
-                  <button className="cta w-full mt-5">
+                  <button type="submit" className="cta w-full mt-5">
                     {busy ? "Отправляем…" : "Оформить заказ"}
                   </button>
                 </form>
@@ -817,6 +852,7 @@ export function App({
               </>
             )}
             <button
+              type="button"
               className="cta mt-4 w-full"
               onClick={() => done({ id: "", demo: "" })}
             >

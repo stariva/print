@@ -3,7 +3,7 @@ import { type Design, fonts, weights } from "./config/pricingConfig";
 import { files } from "./fonts";
 import { App } from "./main";
 
-files.forEach((pair, i) =>
+files.forEach((pair, i) => {
   pair.forEach((url, j) => {
     document.fonts.add(
       new FontFace(fonts[i], "url(" + url + ")", {
@@ -11,8 +11,8 @@ files.forEach((pair, i) =>
         unicodeRange: j ? "U+0400-052F" : "U+0000-024F",
       }),
     );
-  }),
-);
+  });
+});
 class PrintDesigner extends HTMLElement {
   private root?: ReturnType<typeof createRoot>;
   private customization?: Design;

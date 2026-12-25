@@ -1,16 +1,16 @@
+import { z } from "zod";
 import {
-  catalogPresets,
   catalogDesign,
+  catalogPresets,
   catalogShades,
   products as custom,
-  palette as shades,
+  details as describe,
   fonts as faces,
   icons,
-  details as describe,
-  price,
   money,
+  price,
+  palette as shades,
 } from "../../../configurator/src/config/pricingConfig";
-import { z } from "zod";
 export const cats = [
   "Все товары",
   "3D-бирки",
@@ -68,7 +68,9 @@ export const palette = [
 });
 export const sizes = [40, 60, 80];
 const index = (n: number) => z.number().int().min(0).lt(n);
-export { money, catalogPresets, catalogDesign };
+
+export { catalogDesign, catalogPresets, money };
+
 const configured = z.object({
   cat: index(custom.length),
   shape: index(6),

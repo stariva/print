@@ -2,20 +2,18 @@
 import {
   ArrowRight,
   Check,
-  CircleCheck,
-  Undo2,
   ChevronLeft,
-  ChevronRight,
+  CircleCheck,
   Heart,
   Layers,
   Leaf,
   Menu,
-  Plus,
   Search,
   ShoppingBag,
   Sparkles,
   Trash2,
   Truck,
+  Undo2,
   WandSparkles,
   X,
 } from "lucide-react";
@@ -28,13 +26,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { ProductPhoto, variants } from "./product-photo";
-import { Product, matchesProduct } from "./product-card";
 import { Quantity } from "./designer";
+import { matchesProduct, Product } from "./product-card";
+import { ProductPhoto, variants } from "./product-photo";
 import {
   catalogDesign,
   cats,
-  cost,
   details,
   type Item,
   item,
@@ -45,6 +42,7 @@ import {
   title,
   total,
 } from "./products";
+import { StorefrontHero } from "./storefront-hero";
 
 const links = [
   "Конфигуратор",
@@ -59,12 +57,6 @@ const gallery = [
   "Снежинка на ёлке",
   "Таблички на грядке",
   "Пряные травы на окне",
-];
-const slides = [
-  { src: "/hero.webp", alt: "Фактурные бирки и снежинка", ids: [0, 1] },
-  { src: "/2.webp", alt: "Табличка для мяты", ids: [2] },
-  { src: "/1.webp", alt: "Украшение на ёлку", ids: [1] },
-  { src: "/0.webp", alt: "Бирка на сумке", ids: [0] },
 ];
 const benefits = [
   [
@@ -301,8 +293,7 @@ function Form({
   );
 }
 export default function Home() {
-  const [slide, show] = useState(0),
-    [cart, save] = useState<Item[]>([]),
+  const [cart, save] = useState<Item[]>([]),
     [fav, like] = useState<number[]>([]),
     [cat, filter] = useState(0),
     [modal, open] = useState(""),
@@ -506,7 +497,7 @@ export default function Home() {
             <Menu />
           </button>
           <Logo />
-          <nav>{nav}</nav>
+          <nav aria-label="Основное меню">{nav}</nav>
           <div className="tools">
             {[Search, Heart, ShoppingBag].map((Icon, n) => {
               const label = ["Поиск", "Избранное", "Корзина"][n]!;
@@ -530,91 +521,12 @@ export default function Home() {
         </div>
       </header>
       <main>
-        <div className="hero">
-          <div className="intro wrap">
-            <div className="eyebrow">
-              <Sparkles />
-              Мастерская 3D-печати
-            </div>
-            <h1>
-              3D-декор и бирки
-              <br />
-              <em>с характером</em>
-            </h1>
-            <p>
-              Бирки для ваших работ, украшения для дома и таблички для сада.
-              Выберите готовое изделие или создайте своё в 3D-конфигураторе.
-            </p>
-            <div className="actions">
-              <button
-                type="button"
-                className="primary"
-                onClick={() => navigate(0)}
-              >
-                <WandSparkles />
-                Создать свой дизайн
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => navigate(1)}
-              >
-                В каталог <ArrowRight />
-              </button>
-            </div>
-            <div className="dots">
-              {slides.map(({ src }, n) => (
-                <button
-                  type="button"
-                  key={src}
-                  aria-label={`Слайд ${n + 1}`}
-                  aria-pressed={slide === n}
-                  onClick={() => show(n)}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="slider">
-            <img
-              key={slide}
-              src={slides[slide]!.src}
-              alt={slides[slide]!.alt}
-            />
-            {slides[slide]!.ids.map((id) => (
-              <button
-                type="button"
-                key={id}
-                className={`pin pin-${id}`}
-                aria-label={products[id]}
-                onClick={() => viewProduct(id)}
-              >
-                <Plus />
-                <span>
-                  {products[id]} · {cost({ id, color: selected[id]!, qty: 1 })}{" "}
-                  ₽
-                </span>
-              </button>
-            ))}
-            <div className="arrows">
-              <button
-                type="button"
-                aria-label="Назад"
-                onClick={() =>
-                  show((slide + slides.length - 1) % slides.length)
-                }
-              >
-                <ChevronLeft />
-              </button>
-              <button
-                type="button"
-                aria-label="Вперёд"
-                onClick={() => show((slide + 1) % slides.length)}
-              >
-                <ChevronRight />
-              </button>
-            </div>
-          </div>
-        </div>
+        <StorefrontHero
+          selected={selected}
+          viewProduct={viewProduct}
+          onDesign={() => navigate(0)}
+          onCatalog={() => navigate(1)}
+        />
         <section className="wrap" id="catalog">
           <div className="catalog-head">
             <h2>Готовые изделия</h2>
@@ -644,6 +556,7 @@ export default function Home() {
             </h2>
             <Script
               src="/print-widget/widget.js"
+              crossOrigin="anonymous"
               type="module"
               strategy="afterInteractive"
             />
@@ -687,7 +600,11 @@ export default function Home() {
                   open(gallery[id]!);
                 }}
               >
-                <img src={"/gallery" + id + ".webp"} alt={gallery[id]} />
+                <img
+                  loading="lazy"
+                  src={`/gallery${id}.webp`}
+                  alt={gallery[id]}
+                />
               </button>
             ))}
           </div>

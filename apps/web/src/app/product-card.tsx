@@ -7,9 +7,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Quantity, Swatches } from "./designer";
+import { ProductPhoto, variants } from "./product-photo";
 import { colors, cost, type Item, money, products } from "./products";
 
-import { ProductPhoto, variants } from "./product-photo";
 const descriptions = [
   "Бирка с рельефной надписью и сердечком для вязаных сумок, шарфов и пледов. Пришейте её через два отверстия по краям.",
   "Объёмная снежинка с петелькой для подвешивания. Украсьте ёлку, праздничный венок или подарочную упаковку.",
