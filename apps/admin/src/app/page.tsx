@@ -58,10 +58,17 @@ function Cover() {
 const sections = [
   ["overview", "Обзор"],
   ["orders", "Заказы"],
+  ["queue", "Производство"],
+  ["clients", "Клиенты"],
   ["material", "Склад"],
   ["printer", "Принтеры"],
 ] as const;
-type PageProps = { searchParams: Promise<{ section?: string | string[] }> };
+type PageProps = {
+  searchParams: Promise<{
+    section?: string | string[];
+    order?: string | string[];
+  }>;
+};
 
 async function Panel({ searchParams }: PageProps) {
   const owner = await getOwner();
@@ -84,7 +91,7 @@ async function Panel({ searchParams }: PageProps) {
         </div>
       </main>
     );
-  const requested = (await searchParams).section;
+  const { section: requested, order } = await searchParams;
   const active = sections.find(([key]) => key === requested)?.[0] ?? "overview";
   return (
     <>
@@ -96,7 +103,7 @@ async function Panel({ searchParams }: PageProps) {
         </div>
       </header>
       <nav
-        className="mx-auto mb-6 grid max-w-6xl grid-cols-2 gap-2 px-4 sm:flex md:px-8"
+        className="mx-auto mb-6 grid max-w-6xl grid-cols-2 gap-2 px-4 sm:flex sm:flex-wrap md:px-8"
         aria-label="Разделы мастерской"
       >
         {sections.map(([key, title]) => (
@@ -110,7 +117,10 @@ async function Panel({ searchParams }: PageProps) {
           </a>
         ))}
       </nav>
-      <Workshop section={active} />
+      <Workshop
+        section={active}
+        orderKey={typeof order === "string" ? order : undefined}
+      />
     </>
   );
 }

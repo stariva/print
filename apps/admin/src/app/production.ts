@@ -10,6 +10,8 @@ export const stages = [
 const amount = z.number().nonnegative().max(10_000_000).multipleOf(0.01);
 
 export const production = z.object({
+  due: z.iso.date().optional(),
+  plannedMinutes: z.number().int().min(0).max(1_000_000).default(0),
   materialId: z.uuidv4().optional(),
   printerId: z.uuidv4().optional(),
   stage: z.enum(stages),
@@ -24,6 +26,7 @@ export const production = z.object({
 export type Production = z.infer<typeof production>;
 
 export const initial: Production = {
+  plannedMinutes: 0,
   stage: "Новая",
   received: 0,
   grams: 0,

@@ -1,14 +1,19 @@
 import { logger } from "@acme/config";
+import { Clients } from "./clients";
 import { Inventory } from "./inventory";
 import { OrderEditor } from "./order-editor";
+import { clientHistory, formatDay, moscowDay, printQueue } from "./planning";
 import { finances, rubles } from "./production";
+import { Queue } from "./queue";
 import { resourceUsage } from "./resources";
 import { readWorkshop } from "./workshop-store";
 
 export async function Workshop({
   section,
+  orderKey,
 }: {
-  section: "overview" | "orders" | "material" | "printer";
+  section: "overview" | "orders" | "material" | "printer" | "clients" | "queue";
+  orderKey?: string;
 }) {
   const data = await readWorkshop().catch(() => {
     logger.error("workshop.read_failed");
@@ -28,6 +33,46 @@ export async function Workshop({
       Не удалось прочитать заявок: {skipped}. Итоги и остатки неполные.
     </p>
   );
+  if (section === "clients" || section === "queue") {
+    const summary = (order: (typeof orders)[number]) => ({
+      key: order.id.slice(0, 18),
+      created: order.created,
+      name: order.name,
+      stage: order.record.stage,
+      title:
+        order.items?.map((item) => `${item.title} × ${item.qty}`).join(", ") ||
+        "Индивидуальный заказ",
+    });
+    return (
+      <main className="mx-auto max-w-6xl space-y-6 px-4 pb-16 md:px-8">
+        {warning}
+        {section === "clients" ? (
+          <Clients
+            clients={clientHistory(
+              orders.map((order) => ({
+                ...summary(order),
+                contact: order.contact,
+                paid: finances(order.record).paid,
+              })),
+            )}
+          />
+        ) : (
+          <Queue
+            today={moscowDay(new Date())}
+            printers={inventory.resources.filter((r) => r.kind === "printer")}
+            jobs={printQueue(
+              orders.map((order) => ({
+                ...summary(order),
+                printerId: order.record.printerId,
+                plannedMinutes: order.record.plannedMinutes,
+                due: order.record.due,
+              })),
+            )}
+          />
+        )}
+      </main>
+    );
+  }
   if (section === "material" || section === "printer") {
     return (
       <main className="mx-auto max-w-6xl space-y-6 px-4 pb-16 md:px-8">
@@ -44,8 +89,10 @@ export async function Workshop({
   const available = inventory.resources.filter(
     (r) => r.kind === "printer" && r.state === "Свободен",
   );
-  const visible =
-    section === "orders"
+  const focused = section === "orders" && Boolean(orderKey);
+  const visible = focused
+    ? orders.filter((order) => order.id.slice(0, 18) === orderKey)
+    : section === "orders"
       ? orders
       : orders
           .filter(
@@ -130,29 +177,41 @@ export async function Workshop({
         {warning}
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold">
-            {section === "orders" ? "Все заказы" : "Последние открытые"}
+            {focused
+              ? "Карточка заказа"
+              : section === "orders"
+                ? "Все заказы"
+                : "Последние открытые"}
           </h2>
           <a
             href="/?section=orders"
             className="text-sm underline underline-offset-4"
           >
-            {section === "orders"
+            {section === "orders" && !focused
               ? "Обновить"
               : `Все заказы (${orders.length})`}
           </a>
         </div>
         {!visible.length && !skipped && (
           <p className="rounded-2xl border border-dashed p-8 text-center">
-            {orders.length
-              ? "Нет открытых заявок."
-              : "Здесь появятся заказы с витрины и индивидуальные заявки."}
+            {focused
+              ? "Заказ не найден."
+              : orders.length
+                ? "Нет открытых заявок."
+                : "Здесь появятся заказы с витрины и индивидуальные заявки."}
           </p>
         )}
         <div className="space-y-3">
           {visible.map((order) => (
-            <details key={order.id} className="rounded-2xl border bg-card">
+            <details
+              key={order.id}
+              open={focused || undefined}
+              className="rounded-2xl border bg-card"
+            >
               <summary className="cursor-pointer p-4">
-                <span className="break-words font-semibold">{order.name}</span>{" "}
+                <span className="wrap-break-word font-semibold">
+                  {order.name}
+                </span>{" "}
                 · {order.record.stage}
                 <span className="float-right ml-2 font-medium">
                   {order.total === undefined
@@ -167,10 +226,12 @@ export async function Workshop({
                     timeStyle: "short",
                   })}{" "}
                   МСК
+                  {order.record.due &&
+                    ` · Срок: ${formatDay(order.record.due)}`}
                 </span>
               </summary>
               <div className="grid gap-6 border-t p-4 lg:grid-cols-2">
-                <div className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">
+                <div className="min-w-0 space-y-3 text-sm wrap-anywhere">
                   <p className="font-medium">{order.contact}</p>
                   {order.delivery && <p>Доставка: {order.delivery}</p>}
                   {order.items?.map((item, index) => (

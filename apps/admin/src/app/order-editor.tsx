@@ -10,7 +10,7 @@ const fields = [
   ["other", "Прочие затраты, ₽", 10_000_000],
   ["grams", "Пластик, г", 1_000_000],
   ["perKg", "Цена за кг, ₽", 100_000],
-  ["minutes", "Печать, мин", 1_000_000],
+  ["minutes", "Факт печати, мин", 1_000_000],
   ["perHour", "Затраты за час, ₽", 100_000],
 ] as const;
 
@@ -31,6 +31,8 @@ export function OrderEditor({
   const dirty =
     fields.some(([key]) => draft[key] !== record[key]) ||
     draft.stage !== record.stage ||
+    draft.due !== record.due ||
+    draft.plannedMinutes !== record.plannedMinutes ||
     draft.materialId !== record.materialId ||
     draft.printerId !== record.printerId;
   return (
@@ -58,6 +60,34 @@ export function OrderEditor({
               <option key={stage}>{stage}</option>
             ))}
           </select>
+        </label>
+        <label className="min-w-0">
+          Срок готовности
+          <input
+            type="date"
+            name="due"
+            value={draft.due ?? ""}
+            onChange={(event) =>
+              setDraft({ ...draft, due: event.target.value || undefined })
+            }
+          />
+        </label>
+        <label className="min-w-0">
+          План печати, мин
+          <input
+            type="number"
+            name="plannedMinutes"
+            min={0}
+            max={1000000}
+            required
+            value={
+              Number.isNaN(draft.plannedMinutes) ? "" : draft.plannedMinutes
+            }
+            onFocus={(event) => event.target.select()}
+            onChange={(event) =>
+              setDraft({ ...draft, plannedMinutes: event.target.valueAsNumber })
+            }
+          />
         </label>
         {(["material", "printer"] as const).map((kind) => {
           const key = kind === "material" ? "materialId" : "printerId";

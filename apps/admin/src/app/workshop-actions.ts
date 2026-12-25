@@ -54,11 +54,12 @@ export async function saveRecord(_previous: string, form: FormData) {
   );
   const record = production.safeParse({
     ...values,
+    due: form.get("due") || undefined,
     materialId: form.get("materialId") || undefined,
     printerId: form.get("printerId") || undefined,
   });
   if (!id.success || !version.success || !record.success)
-    return "Проверьте статус, суммы и количество.";
+    return "Проверьте срок, статус, суммы и количество.";
   try {
     if (!(await updateWorkshop(id.data, Number(version.data), record.data))) {
       return "Заявка уже изменена. Обновите страницу перед сохранением.";

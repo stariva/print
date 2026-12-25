@@ -59,7 +59,7 @@ export function Inventory({
                       }}
                     />
                   )}
-                  <h2 className="min-w-0 break-words text-lg font-semibold">
+                  <h2 className="min-w-0 wrap-break-word text-lg font-semibold">
                     {entry.name}
                   </h2>
                 </div>
