@@ -17,9 +17,6 @@
     "apps/web": {
       "ignoreDependencies": ["@tailwindcss/postcss"]
     },
-    "apps/configurator": {
-      "entry": ["src/widget.tsx"]
-    },
     "packages/auth": {
       "entry": ["script/auth-cli.ts"]
     },

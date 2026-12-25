@@ -10,7 +10,7 @@
     "lint": "biome lint .",
     "check": "biome check .",
     "start": "bun --env-file=../../.env run next start -p 3101",
-    "test": "bun test src/features/configurator",
+    "test": "bun test src",
     "typecheck": "bun --env-file=../../.env run next typegen && tsc --noEmit"
   },
   "dependencies": {
