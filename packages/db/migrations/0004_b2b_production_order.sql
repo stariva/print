@@ -1,0 +1,1 @@
+ALTER TABLE "b2b_requests" ADD COLUMN "production_order_id" uuid;

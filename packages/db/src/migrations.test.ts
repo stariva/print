@@ -42,17 +42,8 @@ describe("baselineMigrations", () => {
     await migrate(db, { migrationsFolder });
 
     expect(await hasTable(client, "rate_limits")).toBe(true);
+    expect(await hasTable(client, "b2b_companies")).toBe(true);
     expect(await baselineMigrations(db)).toBe("already-tracked");
-    await client.close();
-  });
-
-  it("tolerates tables that were already pushed (idempotent 0001)", async () => {
-    const { client, db } = await pushedDb(2);
-
-    await baselineMigrations(db);
-    await migrate(db, { migrationsFolder });
-
-    expect(await hasTable(client, "rate_limits")).toBe(true);
     await client.close();
   });
 

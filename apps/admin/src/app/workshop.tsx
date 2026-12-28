@@ -1,5 +1,7 @@
 import { logger } from "@acme/config";
 import { env } from "~/env";
+import { CabinetB2B } from "./cabinet-b2b";
+import { readCabinetB2B } from "./cabinet-b2b-store";
 import { Clients } from "./clients";
 import { Finance } from "./finance";
 import { financialRow } from "./finance-model";
@@ -39,6 +41,10 @@ export async function Workshop({
       </p>
     );
   const { orders, skipped, inventory } = data;
+  const cabinet =
+    section === "business"
+      ? await readCabinetB2B()
+      : { rows: [], failed: false };
   const usage = resourceUsage(orders);
   const warning = skipped > 0 && (
     <p role="alert">
@@ -229,9 +235,24 @@ export async function Workshop({
         </div>
         {section === "business" && (
           <p className="text-sm text-muted-foreground">
-            Согласуйте макет, тираж, цену и доставку. Чтобы передать тираж в
-            производство, смените статус с «Новая» на «В работе».
+            Согласуйте макет, тираж, цену и доставку. После подтверждения цены
+            заказчиком заявка из кабинета передаётся в производство отдельной
+            кнопкой; заявки с сайта переводите через статус «В работе».
           </p>
+        )}
+        {section === "business" && cabinet.failed && (
+          <p role="alert" className="rounded-2xl border border-destructive p-4">
+            Не удалось прочитать заявки B2B-кабинета из Postgres. Проверьте базу
+            и применённые миграции; заявки с публичного сайта показаны ниже.
+          </p>
+        )}
+        {section === "business" && !cabinet.failed && (
+          <CabinetB2B rows={cabinet.rows} />
+        )}
+        {section === "business" && visible.length > 0 && (
+          <h3 className="pt-3 text-lg font-semibold">
+            Заявки с публичного сайта
+          </h3>
         )}
         {!visible.length && !skipped && (
           <p className="rounded-2xl border border-dashed p-8 text-center">

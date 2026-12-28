@@ -4,6 +4,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  rm,
   rmdir,
   unlink,
   writeFile,
@@ -12,6 +13,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
+  createOrder,
   loadOrders,
   loadResources,
   saveProduction,
@@ -152,5 +154,41 @@ test("Параллельные правки не перезаписывают з
     await unlink(file);
     await rmdir(dir);
     await rmdir(root);
+  }
+});
+
+test("Перенос B2B создаёт производственный заказ без дубликата", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "stariva-b2b-order-"));
+  const id = randomUUID();
+  try {
+    const data = {
+      name: "Studio",
+      contact: "owner@example.com",
+      note: "Бирки с логотипом",
+      delivery: "Ozon",
+      pickupPoint: "Москва, ПВЗ Ozon",
+      business: {
+        company: "Studio",
+        quantity: 50,
+        requestedDate: "2027-01-20",
+      },
+      total: 5000,
+    };
+    const record = {
+      ...initial,
+      stage: "В работе" as const,
+      due: "2027-01-20",
+    };
+    assert.equal(await createOrder(root, id, data, record), true);
+    assert.equal(await createOrder(root, id, data, record), false);
+    const { orders, skipped } = await loadOrders(root, false);
+    assert.equal(skipped, 0);
+    assert.equal(orders.length, 1);
+    assert.equal(orders[0]?.id, id);
+    assert.equal(orders[0]?.version, 1);
+    assert.equal(orders[0]?.record.stage, "В работе");
+    assert.equal(orders[0]?.business?.quantity, 50);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });

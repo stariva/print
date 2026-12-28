@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { accountFormSchema } from "./account";
+import {
+  B2B_ARTWORK_MAX_SIZE,
+  b2bArtworkFileSchema,
+  isB2BArtworkFile,
+} from "./b2b-artwork";
 import { loginFormSchema } from "./login";
 import { otpFormSchema } from "./otp";
 import { changePasswordFormSchema } from "./password";
@@ -82,6 +87,35 @@ describe("otpFormSchema", () => {
 
   test("rejects codes that are not exactly 6 digits", () => {
     expect(otpFormSchema.safeParse({ otp: "12345" }).success).toBe(false);
+  });
+});
+
+describe("b2bArtworkFileSchema", () => {
+  test("accepts common artwork and 3D model extensions", () => {
+    for (const name of ["logo.PDF", "model.stl", "part.3mf"]) {
+      expect(isB2BArtworkFile({ name, size: 1024 })).toBe(true);
+    }
+    const result = b2bArtworkFileSchema.safeParse(
+      new File(["%PDF-1.4"], "logo.pdf", { type: "application/pdf" }),
+    );
+    expect(result.success).toBe(true);
+  });
+
+  test("rejects unsupported, empty and oversized files", () => {
+    expect(isB2BArtworkFile({ name: "script.exe", size: 1024 })).toBe(false);
+    expect(isB2BArtworkFile({ name: "logo.pdf", size: 0 })).toBe(false);
+    expect(
+      isB2BArtworkFile({ name: `${"x".repeat(241)}.pdf`, size: 1024 }),
+    ).toBe(false);
+    expect(
+      isB2BArtworkFile({
+        name: "logo.pdf",
+        size: B2B_ARTWORK_MAX_SIZE + 1,
+      }),
+    ).toBe(false);
+    expect(
+      b2bArtworkFileSchema.safeParse(new File(["x"], "script.exe")).success,
+    ).toBe(false);
   });
 });
 

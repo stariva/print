@@ -2,8 +2,11 @@ import { randomUUID } from "node:crypto";
 import {
   link,
   mkdir,
+  mkdtemp,
   readdir,
   readFile,
+  rename,
+  rm,
   unlink,
   writeFile,
 } from "node:fs/promises";
@@ -79,6 +82,46 @@ export async function loadOrders(root: string, allowMissing: boolean) {
   }
   orders.sort((a, b) => b.created.localeCompare(a.created));
   return { orders, skipped };
+}
+
+export type NewOrder = Omit<z.infer<typeof order>, "id" | "created">;
+
+export async function createOrder(
+  root: string,
+  id: string,
+  data: NewOrder,
+  record: Production,
+) {
+  const orderId = z.uuidv4().parse(id);
+  const dir = path.join(root, orderId);
+  await mkdir(root, { recursive: true });
+  const staging = await mkdtemp(path.join(root, ".incoming-"));
+  try {
+    const created = new Date().toISOString();
+    const storedOrder = order.parse({ ...data, id: orderId, created });
+    const productionRecord = production.parse(record);
+    await writeFile(
+      path.join(staging, "order.json"),
+      JSON.stringify(storedOrder, null, 2),
+    );
+    await writeFile(
+      path.join(staging, "production-1.json"),
+      JSON.stringify(productionRecord, null, 2),
+    );
+    try {
+      await rename(staging, dir);
+      return true;
+    } catch (error) {
+      try {
+        await readFile(path.join(dir, "order.json"), "utf8");
+        return false;
+      } catch {
+        throw error;
+      }
+    }
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
 }
 
 export async function saveProduction(

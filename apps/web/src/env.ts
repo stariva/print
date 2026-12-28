@@ -42,10 +42,13 @@ export const env = createEnv({
      * built-in Next.js route handler at `/api/orpc`.
      */
     NEXT_PUBLIC_WEB_API_URL: z.string().url().optional(),
+    /** Customer/B2B account application origin. */
+    NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   },
   experimental__runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_WEB_API_URL: process.env.NEXT_PUBLIC_WEB_API_URL,
+    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },
   skipValidation:
     !!process.env.CI || process.env.npm_lifecycle_event === "lint",

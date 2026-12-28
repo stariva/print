@@ -63,6 +63,12 @@ export interface UploadResult {
   etag?: string;
 }
 
+export interface DownloadedObject {
+  body: Uint8Array;
+  contentType?: string;
+  contentLength?: number;
+}
+
 const DEFAULT_EXPIRES_IN = 3600; // 1 hour
 
 function readYandexConfig(): StorageConfig | null {
@@ -280,6 +286,36 @@ export async function getDownloadUrl(
   return getSignedUrl(getClient(), command, {
     expiresIn: options.expiresIn ?? DEFAULT_EXPIRES_IN,
   });
+}
+
+/** Download a private object on the server. */
+export async function downloadObject(key: string): Promise<DownloadedObject> {
+  const config = getStorageConfig();
+  const command = new GetObjectCommand({
+    Bucket: config.bucket,
+    Key: key,
+  });
+
+  try {
+    const response = await getClient().send(command);
+    if (!response.Body) throw new Error("Object response has no body");
+    return {
+      body: await response.Body.transformToByteArray(),
+      contentType: response.ContentType,
+      contentLength: response.ContentLength,
+    };
+  } catch (error) {
+    logger.error("Object storage download failed", error, {
+      provider: config.provider,
+      bucket: config.bucket,
+      key,
+    });
+    throw new Error(
+      `Failed to download '${key}' from ${config.provider} bucket '${config.bucket}': ${
+        (error as Error)?.message ?? String(error)
+      }`,
+    );
+  }
 }
 
 export async function deleteObject(key: string): Promise<void> {

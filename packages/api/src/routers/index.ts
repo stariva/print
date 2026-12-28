@@ -17,11 +17,13 @@
  */
 
 import { adminRouter } from "./admin";
+import { b2bRouter } from "./b2b";
 import { postRouter } from "./post";
 import { userRouter } from "./user";
 
 export const appRouter = {
   user: userRouter,
+  b2b: b2bRouter,
   post: postRouter,
   admin: adminRouter,
 };

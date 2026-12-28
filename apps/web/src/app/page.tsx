@@ -25,6 +25,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { env } from "~/env";
 import { useCatalog } from "./catalog-context";
 import { Quantity } from "./designer";
 import { matchesProduct, Product } from "./product-card";
@@ -724,6 +725,10 @@ export default function Home() {
               <li>Согласуйте макет и оплатите заказ по ссылке ЮKassa.</li>
             </ol>
             <p>Заявка на расчёт не обязывает вас оплачивать тираж.</p>
+            <a className="business-cabinet" href={env.NEXT_PUBLIC_APP_URL}>
+              Войти в B2B-кабинет
+              <ArrowRight size={16} aria-hidden="true" />
+            </a>
           </div>
           <Form business done={done} />
         </section>

@@ -22,6 +22,8 @@ import { logger } from "@acme/config";
 import { db } from "@acme/db";
 import { os } from "@orpc/server";
 
+import type { ObjectStorageGateway } from "./storage-gateway";
+
 export interface CreateORPCContextOptions {
   /** Request headers, kept on the context for procedures that need them. */
   headers: Headers;
@@ -42,7 +44,12 @@ export function createORPCContext(opts: CreateORPCContextOptions) {
  *
  * This is where the oRPC api is initialized, connecting the context
  */
-const o = os.$context<ReturnType<typeof createORPCContext>>();
+// Export the context type for use in other files
+export type ORPCContext = ReturnType<typeof createORPCContext> & {
+  storage?: ObjectStorageGateway;
+};
+
+const o = os.$context<ORPCContext>();
 
 /**
  * Timing middleware
@@ -123,6 +130,3 @@ export const adminProcedure = protectedProcedure
 
     return next();
   });
-
-// Export the context type for use in other files
-export type ORPCContext = ReturnType<typeof createORPCContext>;

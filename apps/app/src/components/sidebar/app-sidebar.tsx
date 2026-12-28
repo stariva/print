@@ -12,83 +12,30 @@ import {
   SidebarRail,
 } from "@acme/ui";
 import {
-  IconChartBar,
   IconDashboard,
-  IconDatabase,
-  IconFileWord,
-  IconFolder,
   IconInnerShadowTop,
-  IconListDetails,
-  IconReport,
   IconSettings,
-  IconUsers,
 } from "@tabler/icons-react";
 import type * as React from "react";
-import {
-  NavDocuments,
-  NavMain,
-  NavSecondary,
-  NavUser,
-} from "~/components/sidebar";
+import { NavMain, NavSecondary, NavUser } from "~/components/sidebar";
 
 const data = {
   navMain: [
     {
-      title: "Панель управления",
+      title: "B2B-кабинет",
       url: paths.dashboard.root,
       icon: IconDashboard,
       isActive: true,
       items: [
-        { title: "Обзор", url: paths.dashboard.root },
-        { title: "Аналитика", url: "#" },
-        { title: "Отчёты", url: "#" },
-      ],
-    },
-    {
-      title: "Жизненный цикл",
-      url: "#",
-      icon: IconListDetails,
-      items: [
-        { title: "Активные", url: "#" },
-        { title: "Архив", url: "#" },
-      ],
-    },
-    {
-      title: "Аналитика",
-      url: "#",
-      icon: IconChartBar,
-      items: [
-        { title: "Обзор", url: "#" },
-        { title: "Тренды", url: "#" },
-      ],
-    },
-    {
-      title: "Проекты",
-      url: "#",
-      icon: IconFolder,
-      items: [
-        { title: "Активные проекты", url: "#" },
-        { title: "Архив", url: "#" },
-      ],
-    },
-    {
-      title: "Команда",
-      url: "#",
-      icon: IconUsers,
-      items: [
-        { title: "Участники", url: "#" },
-        { title: "Роли", url: "#" },
+        { title: "Заявки", url: paths.dashboard.root },
+        { title: "Новая заявка", url: "/#new-request" },
       ],
     },
   ],
   navSecondary: [
     { title: "Настройки", url: paths.settings.root, icon: IconSettings },
   ],
-  documents: [
-    { name: "Библиотека данных", url: "#", icon: IconDatabase },
-    { name: "Отчёты", url: "#", icon: IconReport },
-    { name: "Помощник по Word", url: "#", icon: IconFileWord },
-  ],
+  documents: [],
 };
 
 export function AppSidebar({
@@ -120,7 +67,6 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={data.navMain} />
-        <NavDocuments items={data.documents} />
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
